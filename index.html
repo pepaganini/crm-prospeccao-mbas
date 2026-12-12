@@ -270,7 +270,7 @@ async function doLookup(){
       <div class="line">${esc(c.email||"")} ${c.empresa?("· "+esc(c.empresa)):""}</div>
       <div class="line">WhatsApp: ${waHtml(c.telefone)}</div>
       ${c.origem_detalhe?`<div class="line">Fonte: ${esc(c.origem_detalhe)}</div>`:""}${c.area?`<div class="line">Área/curso: ${esc(c.area)}</div>`:""}
-      <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:4px"><button class="btn btn-primary btn-sm" data-activate='${esc(JSON.stringify(c))}'>Ativar este contato</button> ${actBtns({email:c.email,nome:c.nome,origem:c.origem,lead:false})}</div></div>`;});
+      <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:4px"><button class="btn btn-primary btn-sm" data-activate='${j1(c)}'>Ativar este contato</button> ${actBtns({email:c.email,nome:c.nome,origem:c.origem,lead:false})}</div></div>`;});
     if(!html)html=`<div class="empty">Nada encontrado para "<b>${esc(term)}</b>". Se for um contato novo, use <b>+ Contato novo</b>.</div>`;
     box.innerHTML=html;
     box.querySelectorAll("[data-openlead]").forEach(b=>b.onclick=()=>openLead(b.dataset.openlead));
@@ -477,7 +477,7 @@ async function loadDisp(){
   if(!data||!data.length){t.innerHTML=`<div class="empty">Nada aqui com esse filtro.</div>`;return;}
   t.innerHTML=`<table class="grid"><thead><tr><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Fonte</th><th>Empresa/Área</th><th></th></tr></thead><tbody>${
     data.map(c=>`<tr><td>${esc(c.nome||"—")}</td><td>${esc(c.email)}</td><td>${waHtml(c.telefone)}</td><td><span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></td>
-      <td>${esc(c.empresa||c.area||"")}</td><td style="white-space:nowrap"><button class="btn btn-primary btn-sm" data-act='${esc(JSON.stringify(c))}'>Ativar</button> ${actBtns({email:c.email,nome:c.nome,origem:c.origem,lead:false})}</td></tr>`).join("")}</tbody></table>`;
+      <td>${esc(c.empresa||c.area||"")}</td><td style="white-space:nowrap"><button class="btn btn-primary btn-sm" data-act='${j1(c)}'>Ativar</button> ${actBtns({email:c.email,nome:c.nome,origem:c.origem,lead:false})}</td></tr>`).join("")}</tbody></table>`;
   t.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>openActivate(JSON.parse(b.dataset.act)));
 }
 async function exportDisp(){
@@ -640,8 +640,9 @@ async function responder(id){
 function waDigits(t){return (t||"").replace(/\D/g,"");}
 function waLink(t){const d=waDigits(t);if(!d)return null;return "https://wa.me/"+(d.length<=11?("55"+d):d);}
 function waHtml(t){const l=waLink(t);return l?`<a href="${l}" target="_blank" title="Abrir no WhatsApp">📱 ${esc(t)}</a>`:(t?esc(t):'<span class="small">—</span>');}
-function actBtns(ctx){const payO=esc(JSON.stringify({email:ctx.email||null,nome:ctx.nome||null}));
-  const payB=esc(JSON.stringify({email:ctx.email||null,nome:ctx.nome||null,origem:ctx.origem||null,lead:!!ctx.lead,id:ctx.id||null}));
+function j1(x){return esc(JSON.stringify(x)).replace(/'/g,"&#39;");}
+function actBtns(ctx){const payO=j1({email:ctx.email||null,nome:ctx.nome||null});
+  const payB=j1({email:ctx.email||null,nome:ctx.nome||null,origem:ctx.origem||null,lead:!!ctx.lead,id:ctx.id||null});
   return `<button class="btn btn-sec btn-sm" data-movebase='${payB}'>Mover p/ base</button> <button class="btn btn-danger btn-sm" data-optout='${payO}'>Opt-out</button>`;}
 async function optOutContato(email,nome,after){
   if(!email){toastInApp("Contato sem e-mail — não dá para pôr em opt-out.");return;}
