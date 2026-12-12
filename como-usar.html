@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Como usar o CRM · Prospecção MBAs</title>
+<style>
+  :root{
+    --navy:#2d4a8a;--navy2:#3f6fd1;--ink:#1f2430;--muted:#6b7280;--line:#e5e8ef;--bg:#eef1f8;--card:#fff;
+    --novo:#3f6fd1;--inte:#c98a12;--matr:#1e8e5a;--sem:#8a94a6;--danger:#c0392b;
+    --Apollo:#7a5cc6;--Evento:#0f8ea8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#0f1424;color:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .wrap{width:100%;max-width:920px}
+  .player{position:relative;width:100%;aspect-ratio:16/9;background:var(--bg);border-radius:18px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  #stage{position:absolute;inset:0}
+  .scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6% 7%;gap:16px}
+  /* progress + caption */
+  .bar{position:absolute;top:0;left:0;height:4px;background:var(--navy2);width:0;z-index:5}
+  .capbar{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(15,20,36,.0) 0,rgba(15,20,36,.82));color:#fff;padding:40px 26px 20px;font-size:17px;line-height:1.4;font-weight:500;z-index:4}
+  .capbar b{color:#ffd27a}
+  .brandtag{position:absolute;top:14px;left:18px;font-size:12px;font-weight:800;color:var(--navy);letter-spacing:.3px;z-index:4;opacity:.85}
+  /* controls */
+  .ctrl{display:flex;align-items:center;gap:14px;margin-top:16px;justify-content:center}
+  .ctrl button{background:#1b2338;color:#fff;border:1px solid #2b3550;border-radius:10px;width:42px;height:42px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .ctrl button:hover{background:#28324e}
+  .dots{display:flex;gap:7px}
+  .dots i{width:9px;height:9px;border-radius:50%;background:#39425f;cursor:pointer;transition:.2s}
+  .dots i.on{background:var(--navy2);transform:scale(1.25)}
+  .hint{text-align:center;color:#8893ad;font-size:12.5px;margin-top:10px}
+
+  /* ---- generic UI mocks ---- */
+  .card{background:var(--card);border-radius:14px;box-shadow:0 8px 30px rgba(18,28,54,.12);padding:22px 24px}
+  .pill{display:inline-block;font-size:13px;font-weight:700;border-radius:20px;padding:3px 12px;color:#fff}
+  .badge{display:inline-block;font-size:12px;font-weight:800;border-radius:20px;padding:2px 10px;color:#fff}
+  .btn{background:var(--navy);color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;font-size:14px;display:inline-block}
+  .inp{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-size:15px;color:var(--ink)}
+  .mocktabs{display:flex;gap:4px;margin-bottom:14px}
+  .mocktabs span{font-size:13px;font-weight:700;color:var(--muted);padding:6px 12px;border-radius:8px}
+  .mocktabs .act{background:#e9eefb;color:var(--navy)}
+
+  /* ---- animations ---- */
+  @keyframes pop{0%{opacity:0;transform:translateY(18px) scale(.96)}100%{opacity:1;transform:none}}
+  @keyframes popIn{0%{opacity:0;transform:scale(.8)}70%{transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+  @keyframes slideUp{0%{opacity:0;transform:translateY(26px)}100%{opacity:1;transform:none}}
+  @keyframes fade{0%{opacity:0}100%{opacity:1}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  @keyframes grow{0%{height:6px}100%{}}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(63,111,209,.5)}60%{box-shadow:0 0 0 14px rgba(63,111,209,0)}}
+  @keyframes type{from{width:0}to{width:var(--w)}}
+  @keyframes caret{50%{opacity:0}}
+  @keyframes check{0%{transform:scale(0)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
+  @keyframes downArrow{0%{transform:translateY(-6px);opacity:0}50%{opacity:1}100%{transform:translateY(8px);opacity:0}}
+
+  .a-pop{animation:pop .6s both}
+  .a-popin{animation:popIn .5s both}
+  .a-up{animation:slideUp .6s both}
+  .a-fade{animation:fade .8s both}
+  .d1{animation-delay:.25s}.d2{animation-delay:.6s}.d3{animation-delay:1s}.d4{animation-delay:1.5s}.d5{animation-delay:2s}.d6{animation-delay:2.6s}
+
+  .typing{display:inline-flex;align-items:center}
+  .typing .txt{overflow:hidden;white-space:nowrap;display:inline-block;--w:0;animation:type 1.1s steps(22) .3s both}
+  .typing .car{width:2px;height:18px;background:var(--navy);margin-left:2px;animation:caret .7s steps(1) infinite}
+
+  .chk{width:18px;height:18px;border-radius:5px;background:var(--matr);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;animation:check .4s both}
+  .h1{font-size:30px;font-weight:800;color:var(--navy);line-height:1.15}
+  .sub{font-size:16px;color:var(--muted)}
+  .big{font-size:40px}
+  .screentitle{align-self:flex-start;font-size:13px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
+  .row{display:flex;align-items:center;gap:10px}
+  .grid-mbas{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .mbachk{display:flex;align-items:center;gap:8px;background:#f3f6fc;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;font-weight:600}
+  .bars{display:flex;align-items:flex-end;gap:14px;height:150px}
+  .barcol{width:58px;border-radius:8px 8px 0 0;display:flex;align-items:flex-start;justify-content:center;color:#fff;font-weight:800;font-size:13px;padding-top:8px;transition:height 1s cubic-bezier(.2,.8,.2,1)}
+  @media(max-width:600px){.h1{font-size:22px}.big{font-size:30px}.capbar{font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="player">
+    <div class="bar" id="bar"></div>
+    <div class="brandtag" id="brand">CRM · PROSPECÇÃO MBAs</div>
+    <div id="stage"></div>
+    <div class="capbar" id="cap"></div>
+  </div>
+  <div class="ctrl">
+    <button id="prev" title="Anterior">‹</button>
+    <button id="play" title="Play/Pause">⏸</button>
+    <button id="next" title="Próximo">›</button>
+    <div class="dots" id="dots"></div>
+    <button id="replay" title="Recomeçar">↺</button>
+  </div>
+  <div class="hint">Animação de treinamento — passa sozinha. Use ‹ › para navegar.</div>
+</div>
+
+<script>
+const LINK="pepaganini.github.io/crm-prospeccao-mbas";
+const scenes=[
+ {dur:4200,cap:"Um guia rápido de como usar o CRM de prospecção dos MBAs.",html:`
+   <div class="scene">
+     <div class="a-popin" style="width:76px;height:76px;border-radius:20px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800">📈</div>
+     <div class="h1 a-up d1" style="text-align:center">CRM · Prospecção MBAs</div>
+     <div class="sub a-up d2">Como usar em 1 minuto · Universidade Positivo</div>
+   </div>`},
+
+ {dur:5200,cap:"Cada pessoa do comercial entra com <b>o próprio login</b>. O que um faz aparece ao vivo para os outros.",html:`
+   <div class="scene">
+     <div class="screentitle a-fade">1. Entrar</div>
+     <div class="card a-pop" style="width:330px">
+       <div style="font-weight:800;color:var(--navy);font-size:17px;margin-bottom:12px">CRM · Prospecção MBAs</div>
+       <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px">E-MAIL</div>
+       <div class="inp a-up d1" style="margin-bottom:12px">
+         <span class="typing"><span class="txt" style="--w:195px">simone@up.edu.br</span><span class="car"></span></span>
+       </div>
+       <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px">SENHA</div>
+       <div class="inp a-up d1" style="margin-bottom:16px;color:#aab">••••••••</div>
+       <div class="btn a-popin d3" style="width:100%;text-align:center;animation:popIn .5s both 1.9s,pulse 1.4s 2.4s 2">Entrar</div>
+     </div>
+   </div>`},
+
+ {dur:6200,cap:"Digite o contato. O CRM mostra <b>de qual fonte ele veio</b> (Apollo, evento, ex-aluno…) e se já foi trabalhado.",html:`
+   <div class="scene" style="justify-content:flex-start;padding-top:9%">
+     <div class="screentitle a-fade">2. Consultar / Ativar</div>
+     <div class="mocktabs a-fade" style="align-self:flex-start"><span class="act">Consultar/Ativar</span><span>Leads</span><span>Disponíveis</span><span>Relatórios</span></div>
+     <div class="inp a-up d1" style="width:100%;max-width:520px;align-self:flex-start">
+       <span class="typing"><span class="txt" style="--w:120px">joão souza</span><span class="car"></span></span>
+     </div>
+     <div class="card a-up d3" style="width:100%;max-width:520px;align-self:flex-start;border-left:4px solid var(--Evento)">
+       <div class="row" style="justify-content:space-between"><b style="font-size:16px">João Souza</b><span class="badge" style="background:var(--Evento)">Evento</span></div>
+       <div style="color:var(--muted);font-size:13px;margin-top:4px">joao.souza@email.com · (41) 9xxxx-xxxx</div>
+       <div style="color:var(--muted);font-size:13px">Fonte: CONPARH 2026 · <b style="color:var(--matr)">disponível para ativar</b></div>
+       <div class="btn a-popin d5" style="margin-top:12px;font-size:13px;padding:8px 14px">Ativar este contato</div>
+     </div>
+   </div>`},
+
+ {dur:4600,cap:"Quem pediu para sair aparece em <b>vermelho: NÃO CONTATAR</b>. Opt-out é respeitado automaticamente.",html:`
+   <div class="scene">
+     <div class="screentitle a-fade">Proteção / Opt-out</div>
+     <div class="card" style="width:100%;max-width:520px;border:1px solid #f0c7c2;background:#fdf1f0;animation:shake .6s .3s both,pop .5s both">
+       <div class="row"><span style="font-size:24px">🚫</span><b style="font-size:17px;color:var(--danger)">NÃO CONTATAR — opt-out</b></div>
+       <div style="color:#a3271b;font-size:13px;margin-top:6px">Esta pessoa pediu para sair da base. O sistema bloqueia o recontato — e barra na hora de importar dados novos.</div>
+     </div>
+   </div>`},
+
+ {dur:6400,cap:"Registre a ativação: <b>Varejo</b> (escolha 1 ou vários MBAs) ou <b>In-company</b>. Quem ativa fica como responsável.",html:`
+   <div class="scene" style="justify-content:flex-start;padding-top:7%">
+     <div class="screentitle a-fade">3. Ativar</div>
+     <div class="card a-pop" style="width:100%;max-width:560px">
+       <div class="row" style="gap:8px;margin-bottom:12px">
+         <span class="pill" style="background:var(--navy)">Varejo</span>
+         <span class="pill" style="background:#eef1f7;color:var(--muted)">In-company</span>
+         <span style="margin-left:auto;font-size:12px;color:var(--muted)">Responsável: <b style="color:var(--navy)">Simone</b></span>
+       </div>
+       <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:7px">MBAs para convidar</div>
+       <div class="grid-mbas">
+         <div class="mbachk"><span class="chk" style="animation:check .4s both .6s">✓</span> Marketing</div>
+         <div class="mbachk"><span class="chk" style="animation:check .4s both 1.1s">✓</span> Branding</div>
+         <div class="mbachk"><span style="width:18px;height:18px;border-radius:5px;border:2px solid #c2cadb;display:inline-block"></span> Analytics</div>
+         <div class="mbachk"><span class="chk" style="animation:check .4s both 1.7s">✓</span> IA Aplicada</div>
+       </div>
+       <div class="btn a-popin d6" style="margin-top:14px;animation:popIn .5s both 2.2s,pulse 1.4s 2.6s 2">Registrar ativação</div>
+     </div>
+   </div>`},
+
+ {dur:6400,cap:"Marque o avanço de <b>cada MBA</b>: Convidado → Interesse → Matrícula (ou Sem interesse).",html:`
+   <div class="scene">
+     <div class="screentitle a-fade" style="align-self:flex-start">4. Percurso por MBA</div>
+     <div class="card a-pop" style="width:100%;max-width:560px">
+       <b style="font-size:16px">João Souza</b>
+       <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px">
+         <div class="row" style="justify-content:space-between"><span style="font-weight:600;font-size:14px">Marketing</span>
+           <span class="statpill">—</span></div>
+         <div class="row" style="justify-content:space-between"><span style="font-weight:600;font-size:14px">Branding</span>
+           <span class="statpill" data-s="1">—</span></div>
+         <div class="row" style="justify-content:space-between"><span style="font-weight:600;font-size:14px">IA Aplicada</span>
+           <span class="statpill" data-s="2">—</span></div>
+       </div>
+     </div>
+     <div style="display:flex;gap:8px;margin-top:4px">
+       <span class="pill" style="background:var(--novo)">Convidado</span>
+       <span style="color:var(--muted)">→</span>
+       <span class="pill" style="background:var(--inte)">Interesse</span>
+       <span style="color:var(--muted)">→</span>
+       <span class="pill" style="background:var(--matr)">Matrícula</span>
+     </div>
+   </div>`,
+   run(st){const pills=st.querySelectorAll('.statpill');
+     const set=(el,txt,bg,at)=>setTimeout(()=>{el.textContent=txt;el.className='pill';el.style.background=bg;el.style.color='#fff';el.style.padding='3px 12px';el.style.fontSize='13px';el.style.fontWeight='700';el.style.animation='popIn .4s both';},at);
+     pills.forEach(p=>{p.className='pill';p.style.background='#eef1f7';p.style.color='#8a94a6';p.style.padding='3px 12px';p.style.fontSize='13px';p.style.fontWeight='700';p.textContent='Convidado';});
+     // Marketing: convidado->interesse->matricula
+     set(pills[0],'Interesse','#c98a12',1200); set(pills[0],'Matrícula','#1e8e5a',3200);
+     set(pills[1],'Interesse','#c98a12',2000);
+     set(pills[2],'Sem interesse','#8a94a6',2600);
+   }},
+
+ {dur:5600,cap:"Registre <b>cada follow-up</b> (data, canal, nota). Fica o histórico e o tempo desde o último contato.",html:`
+   <div class="scene" style="justify-content:flex-start;padding-top:8%">
+     <div class="screentitle a-fade">5. Follow-ups</div>
+     <div class="card a-pop" style="width:100%;max-width:560px">
+       <b style="font-size:15px">Histórico de contato — João Souza</b>
+       <div class="a-up d2" style="border-left:3px solid var(--navy2);padding:8px 0 8px 12px;margin-top:12px">
+         <b>WhatsApp</b> · 11/12 <span style="color:var(--muted);font-size:12px">por Simone</span><br>
+         <span style="font-size:13px">Retornou interessada, enviando proposta com desconto.</span>
+       </div>
+       <div class="a-up d4" style="border-left:3px solid var(--line);padding:8px 0 8px 12px">
+         <b>Ligação</b> · 09/12 <span style="color:var(--muted);font-size:12px">por Simone</span><br>
+         <span style="font-size:13px">Primeiro contato — pediu material.</span>
+       </div>
+     </div>
+   </div>`},
+
+ {dur:6000,cap:"Puxe contatos novos em <b>Disponíveis</b> sem repetir com ninguém — e <b>exporte em CSV</b>.",html:`
+   <div class="scene" style="justify-content:flex-start;padding-top:7%">
+     <div class="screentitle a-fade">6. Disponíveis + Exportar</div>
+     <div class="row a-fade" style="width:100%;max-width:580px;justify-content:space-between;margin-bottom:8px">
+       <span style="font-size:13px;color:var(--muted)"><b style="color:var(--navy);font-size:17px">18.930</b> disponíveis</span>
+       <span class="btn" style="font-size:13px;padding:8px 14px;background:#eef1f7;color:var(--navy);animation:pulse 1.4s 1s infinite">⬇ Exportar CSV</span>
+     </div>
+     <div class="card a-up d1" style="width:100%;max-width:580px;padding:0;overflow:hidden">
+       ${[['Ana Prado','Apollo'],['Carlos Dias','Ex-aluno'],['Marina Reis','Evento'],['Pedro Luz','Apollo']].map((r,n)=>`
+       <div class="row" style="justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);animation:slideUp .5s both ${.3+n*.18}s">
+         <span style="font-weight:600;font-size:14px">${r[0]}</span>
+         <span class="badge" style="background:var(--${r[1]==='Apollo'?'Apollo':r[1]==='Evento'?'Evento':'inte'})">${r[1]}</span>
+         <span class="btn" style="font-size:12px;padding:5px 11px">Ativar</span>
+       </div>`).join('')}
+     </div>
+   </div>`},
+
+ {dur:6200,cap:"Acompanhe tudo em <b>Relatórios</b>: funil, matrículas por MBA e por fonte, e produtividade por responsável.",html:`
+   <div class="scene">
+     <div class="screentitle a-fade" style="align-self:flex-start">7. Relatórios</div>
+     <div class="row" style="gap:30px;align-items:flex-end">
+       <div style="text-align:center">
+         <div class="bars">
+           <div class="barcol b" style="background:var(--novo);--h:150px">120</div>
+           <div class="barcol b" style="background:var(--inte);--h:95px">58</div>
+           <div class="barcol b" style="background:var(--matr);--h:48px">22</div>
+         </div>
+         <div style="font-size:12px;color:var(--muted);margin-top:8px;display:flex;gap:16px;justify-content:center"><span>Convidado</span><span>Interesse</span><span>Matrícula</span></div>
+       </div>
+     </div>
+     <div class="a-fade d3" style="font-size:13px;color:var(--muted);margin-top:6px">Matrículas por fonte: Evento 9 · Ex-aluno 7 · Apollo 6</div>
+   </div>`,
+   run(st){st.querySelectorAll('.barcol.b').forEach((b,n)=>{b.style.height='6px';setTimeout(()=>{b.style.height=b.style.getPropertyValue('--h');},300+n*250);});}},
+
+ {dur:7000,cap:"Pronto! Peça seu acesso ao coordenador e comece a usar.",html:`
+   <div class="scene">
+     <div class="a-popin big">✅</div>
+     <div class="h1 a-up d1" style="text-align:center">É só isso!</div>
+     <div class="sub a-up d2" style="text-align:center;max-width:460px">Acesse o CRM, entre com o seu login e registre cada ativação. Dúvidas? Fale com a coordenação.</div>
+     <div class="a-popin d3" style="margin-top:6px;background:var(--navy);color:#fff;border-radius:10px;padding:11px 20px;font-weight:700;font-size:15px">${LINK}</div>
+   </div>`}
+];
+
+const stage=document.getElementById('stage'),cap=document.getElementById('cap'),bar=document.getElementById('bar'),
+      dotsEl=document.getElementById('dots'),playBtn=document.getElementById('play');
+let i=0,playing=true,timer=null;
+dotsEl.innerHTML=scenes.map((s,n)=>`<i data-n="${n}"></i>`).join('');
+const dots=[...dotsEl.children];
+dots.forEach(d=>d.onclick=()=>{go(+d.dataset.n);});
+
+function go(n){
+  i=(n+scenes.length)%scenes.length;
+  const sc=scenes[i];
+  stage.innerHTML=sc.html;
+  cap.innerHTML=sc.cap;
+  dots.forEach((d,k)=>d.classList.toggle('on',k===i));
+  // progress bar
+  bar.style.transition='none';bar.style.width='0';
+  requestAnimationFrame(()=>{ if(playing){bar.style.transition='width '+sc.dur+'ms linear';bar.style.width='100%';} });
+  if(sc.run){ try{sc.run(stage);}catch(e){} }
+  clearTimeout(timer);
+  if(playing){ timer=setTimeout(()=>{ if(i<scenes.length-1) go(i+1); else setPlaying(false); }, sc.dur); }
+}
+function setPlaying(p){ playing=p; playBtn.textContent=p?'⏸':'▶'; if(p){ if(i>=scenes.length-1) i=-1; go(i+1>scenes.length-1?0:i); } else { clearTimeout(timer); bar.style.transition='none'; } }
+playBtn.onclick=()=>{ if(playing){playing=false;playBtn.textContent='▶';clearTimeout(timer);} else {playing=true;playBtn.textContent='⏸';go(i);} };
+document.getElementById('next').onclick=()=>{playing=false;playBtn.textContent='▶';go(i+1);};
+document.getElementById('prev').onclick=()=>{playing=false;playBtn.textContent='▶';go(i-1);};
+document.getElementById('replay').onclick=()=>{playing=true;playBtn.textContent='⏸';go(0);};
+go(0);
+</script>
+</body>
+</html>
