@@ -157,6 +157,7 @@ const SUPABASE_KEY="sb_publishable_MjlY-lSi2ujRCFOYKvWvIw_RusdV756";
 const MBAS=["MBA em Analytics e Ciência de Dados em Negócios","MBA em Branding e Estratégia de Marca","MBA em Desenvolvimento Humano e Organizacional","MBA em Gestão Aduaneira, Tributária e Cambial","MBA em Gestão Estratégica e Econômica de Negócios","MBA em Gestão de Produtos Digitais","MBA em Inteligência Artificial Aplicada aos Negócios","MBA em Inteligência de Mercado e Ambiente Competitivo","MBA em Logística e Negócios Internacionais","MBA em Marketing","MBA em Startup Building - Gestão Estratégica, Inovação e Governança"];
 const CANAIS=["WhatsApp","Ligação","E-mail","Presencial","Outro"];
 const STATUSES=["Convidado","Interesse","Matriculado","Sem interesse"];
+const BASES=["Apollo","Evento","Ex-aluno","Comunidade","Manual"];
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 
 let USER=null, ME={nome:null,email:null}, channel=null, CURVIEW="consulta";
@@ -259,15 +260,17 @@ async function doLookup(){
     (oo.data||[]).forEach(x=>{html+=`<div class="result optout"><h4>🚫 ${esc(x.nome||x.email)} — NÃO CONTATAR (opt-out)</h4>
       <div class="line">${esc(x.email||"")} · pediu saída: ${esc(x.motivo||"—")} ${x.data?("· "+esc(x.data)):""}</div></div>`;});
     (ld.data||[]).forEach(l=>{const mbs=(l.lead_mbas||[]).map(m=>`<span class="st st-${cls(m.status)}">${esc(m.mba.replace('MBA em ',''))}: ${esc(m.status)}</span>`).join(" ");
-      html+=`<div class="result lead"><h4>${esc(l.nome)} — já ativado</h4>
+      html+=`<div class="result lead"><h4>${esc(l.nome)} — já ativado <span class="badge b-${cls(l.origem)}">${esc(l.origem||"—")}</span></h4>
       <div class="line">Responsável: <b>${esc(l.responsavel||"—")}</b> · ativado em ${fmtd(l.data_ativacao)} · ${l.tipo}${l.email?(" · "+esc(l.email)):""}</div>
+      <div class="line">WhatsApp: ${waHtml(l.telefone)}</div>
       <div style="margin:6px 0">${mbs||'<span class="small">sem MBA</span>'}</div>
-      <button class="btn btn-sec btn-sm" data-openlead="${l.id}">Abrir lead</button></div>`;});
+      <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:4px"><button class="btn btn-sec btn-sm" data-openlead="${l.id}">Abrir lead</button> ${actBtns({email:l.email,nome:l.nome,origem:l.origem,lead:true,id:l.id})}</div></div>`;});
     (mc.data||[]).forEach(c=>{const e=(c.email||"").toLowerCase();if(optEmails.has(e)||leadEmails.has(e))return;
       html+=`<div class="result avail"><h4>${esc(c.nome||c.email)} <span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></h4>
-      <div class="line">${esc(c.email||"")} ${c.telefone?("· "+esc(c.telefone)):""} ${c.empresa?("· "+esc(c.empresa)):""}</div>
+      <div class="line">${esc(c.email||"")} ${c.empresa?("· "+esc(c.empresa)):""}</div>
+      <div class="line">WhatsApp: ${waHtml(c.telefone)}</div>
       ${c.origem_detalhe?`<div class="line">Fonte: ${esc(c.origem_detalhe)}</div>`:""}${c.area?`<div class="line">Área/curso: ${esc(c.area)}</div>`:""}
-      <button class="btn btn-primary btn-sm" data-activate='${esc(JSON.stringify(c))}'>Ativar este contato</button></div>`;});
+      <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:4px"><button class="btn btn-primary btn-sm" data-activate='${esc(JSON.stringify(c))}'>Ativar este contato</button> ${actBtns({email:c.email,nome:c.nome,origem:c.origem,lead:false})}</div></div>`;});
     if(!html)html=`<div class="empty">Nada encontrado para "<b>${esc(term)}</b>". Se for um contato novo, use <b>+ Contato novo</b>.</div>`;
     box.innerHTML=html;
     box.querySelectorAll("[data-openlead]").forEach(b=>b.onclick=()=>openLead(b.dataset.openlead));
@@ -282,7 +285,7 @@ function openActivate(c){
     <div class="grid2">
       <div class="field"><label>Nome *</label><input id="a-nome" value="${esc(c.nome||"")}"/></div>
       <div class="field"><label>E-mail</label><input id="a-email" value="${esc(c.email||"")}"/></div>
-      <div class="field"><label>Telefone</label><input id="a-tel" value="${esc(c.telefone||"")}"/></div>
+      <div class="field"><label>WhatsApp</label><input id="a-tel" value="${esc(c.telefone||"")}" placeholder="(41) 9xxxx-xxxx"/></div>
       <div class="field"><label>Empresa</label><input id="a-emp" value="${esc(c.empresa||"")}"/></div>
       <div class="field"><label>Tipo</label><select id="a-tipo"><option>Varejo</option><option>In-company</option></select></div>
       <div class="field"><label>Responsável (quem puxou)</label><input id="a-resp" value="${esc(ME.nome||"")}"/></div>
@@ -367,11 +370,17 @@ async function openLead(id){
   lead.follow_ups=(lead.follow_ups||[]).sort((a,b)=>a.data<b.data?1:-1);
   const m=el(`<div class="overlay"><div class="modal" style="max-width:600px">
     <h3>${esc(lead.nome)} <span class="badge b-${cls(lead.origem)}">${esc(lead.origem||"—")}</span></h3>
-    <div class="line small">${esc(lead.email||"sem e-mail")} ${lead.telefone?("· "+esc(lead.telefone)):""} ${lead.empresa?("· "+esc(lead.empresa)):""}
+    <div class="line small">${esc(lead.email||"sem e-mail")} ${lead.empresa?("· "+esc(lead.empresa)):""}
       · ${lead.tipo} · responsável <b>${esc(lead.responsavel||"—")}</b> · ativado ${fmtd(lead.data_ativacao)}${lead.no_mailing?" · (fora do mailing)":""}</div>
-    ${lead.origem_detalhe?`<div class="line small">Fonte: ${esc(lead.origem_detalhe)}</div>`:""}
+    ${lead.origem_detalhe?`<div class="line small">Fonte original: ${esc(lead.origem_detalhe)}</div>`:""}
+    <div class="grid2" style="margin-top:10px">
+      <div class="field"><label>WhatsApp (puxado da base — editável)</label><input id="d-wa" value="${esc(lead.telefone||"")}" placeholder="(41) 9xxxx-xxxx"/></div>
+      <div class="field"><label>Base / fonte</label><select id="d-base" class="inp">${BASES.map(b=>`<option ${b===lead.origem?"selected":""}>${esc(b)}</option>`).join("")}${BASES.includes(lead.origem)?"":`<option selected>${esc(lead.origem||"—")}</option>`}</select></div>
+    </div>
+    <div style="display:flex;gap:7px;margin-top:2px"><button class="btn btn-sec btn-sm" id="d-wa-open">Abrir WhatsApp</button><button class="btn btn-sec btn-sm" id="d-savecontact">Salvar WhatsApp / base</button></div>
     <h4 style="margin:14px 0 4px;font-size:14px">Percurso por MBA</h4>
     <div id="d-mbas"></div>
+    <div id="d-outros-wrap" style="margin-top:8px"></div>
     ${lead.tipo==="Varejo"?`<div style="margin-top:8px"><select id="d-addmba" class="inp"><option value="">+ Adicionar MBA…</option>${MBAS.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`:""}
     <h4 style="margin:16px 0 4px;font-size:14px">Follow-ups</h4>
     <div id="d-fus"></div>
@@ -383,20 +392,25 @@ async function openLead(id){
     <button class="btn btn-sec btn-sm" id="fu-add">Registrar follow-up</button>
     <div class="field" style="margin-top:14px"><label>Observações</label><textarea id="d-obs">${esc(lead.observacoes||"")}</textarea></div>
     <div class="modal-actions">
-      <button class="btn btn-danger btn-sm" id="d-optout">Marcar opt-out</button>
+      <button class="btn btn-danger btn-sm" id="d-optout">Mover p/ opt-out</button>
       <button class="btn btn-danger btn-sm" id="d-del">Excluir lead</button>
       <div class="spacer"></div>
       <button class="btn btn-sec" data-close>Fechar</button>
       <button class="btn btn-primary" id="d-saveobs">Salvar obs.</button></div>
     <div class="msg" id="d-msg"></div></div></div>`);
   mount(m);
+  const drawOutros=()=>{const w=m.querySelector("#d-outros-wrap");if(!w)return;
+    const interessado=(lead.lead_mbas||[]).some(x=>x.status==="Interesse"||x.status==="Matriculado");
+    w.innerHTML=interessado?`<button class="btn btn-primary btn-sm" id="d-outros">+ Outros MBAs</button> <span class="small">demonstrou interesse — ofereça outros MBAs (cross-sell)</span>`:"";
+    const ob=m.querySelector("#d-outros");if(ob)ob.onclick=()=>openOutrosMbas(lead,()=>drawMbas());};
   const drawMbas=()=>{m.querySelector("#d-mbas").innerHTML=(lead.lead_mbas||[]).map(mb=>`
     <div class="mba-row"><span class="nm">${esc(mb.mba.replace('MBA em ',''))}</span>
       <select class="inp btn-sm" data-mb="${mb.id}">${STATUSES.map(s=>`<option ${s===mb.status?"selected":""}>${esc(s)}</option>`).join("")}</select>
       <span class="small">${fmtd(mb.data_status)}</span>
       <button class="btn btn-danger btn-sm" data-delmb="${mb.id}">×</button></div>`).join("")||'<span class="small">Nenhum MBA ainda.</span>';
-    m.querySelectorAll("[data-mb]").forEach(s=>s.onchange=async()=>{await sb.from("lead_mbas").update({status:s.value,data_status:new Date().toISOString().slice(0,10)}).eq("id",s.dataset.mb);const mb=lead.lead_mbas.find(x=>x.id===s.dataset.mb);mb.status=s.value;mb.data_status=new Date().toISOString().slice(0,10);});
+    m.querySelectorAll("[data-mb]").forEach(s=>s.onchange=async()=>{await sb.from("lead_mbas").update({status:s.value,data_status:new Date().toISOString().slice(0,10)}).eq("id",s.dataset.mb);const mb=lead.lead_mbas.find(x=>x.id===s.dataset.mb);mb.status=s.value;mb.data_status=new Date().toISOString().slice(0,10);drawOutros();});
     m.querySelectorAll("[data-delmb]").forEach(b=>b.onclick=async()=>{if(!confirm("Remover este MBA do lead?"))return;await sb.from("lead_mbas").delete().eq("id",b.dataset.delmb);lead.lead_mbas=lead.lead_mbas.filter(x=>x.id!==b.dataset.delmb);drawMbas();});
+    drawOutros();
   };
   const drawFus=()=>{m.querySelector("#d-fus").innerHTML=(lead.follow_ups||[]).map(f=>`
     <div class="fu"><b>${esc(f.canal||"—")}</b> · ${fmtd(f.data)} <span class="meta">por ${esc(f.responsavel||"—")}</span><br>${esc(f.nota||"")}</div>`).join("")||'<span class="small">Sem follow-up ainda.</span>';};
@@ -412,9 +426,14 @@ async function openLead(id){
     if(error){showMsg(m.querySelector("#d-msg"),error.message,"err");return;}lead.follow_ups.unshift(data);m.querySelector("#fu-nota").value="";drawFus();};
   m.querySelector("#d-saveobs").onclick=async()=>{await sb.from("leads").update({observacoes:m.querySelector("#d-obs").value.trim()||null}).eq("id",lead.id);showMsg(m.querySelector("#d-msg"),"Observações salvas.","ok");};
   m.querySelector("#d-del").onclick=async()=>{if(!confirm("Excluir o lead "+lead.nome+"? Remove MBAs e follow-ups.")) return;await sb.from("leads").delete().eq("id",lead.id);close(m);switchView("leads");};
-  m.querySelector("#d-optout").onclick=async()=>{if(!confirm("Marcar "+(lead.email||lead.nome)+" como OPT-OUT? Ele não poderá mais ser contatado."))return;
-    if(lead.email)await sb.from("opt_out").upsert({email:lead.email.toLowerCase(),nome:lead.nome,motivo:"Marcado pelo comercial",data:new Date().toLocaleDateString("pt-BR")});
-    showMsg(m.querySelector("#d-msg"),"Marcado como opt-out.","ok");};
+  m.querySelector("#d-wa-open").onclick=()=>{const l=waLink(m.querySelector("#d-wa").value);if(!l){showMsg(m.querySelector("#d-msg"),"Sem número de WhatsApp.","warn");return;}window.open(l,"_blank");};
+  m.querySelector("#d-savecontact").onclick=async()=>{const wa=m.querySelector("#d-wa").value.trim()||null,base=m.querySelector("#d-base").value;
+    const{error}=await sb.from("leads").update({telefone:wa,origem:base}).eq("id",lead.id);
+    if(error){showMsg(m.querySelector("#d-msg"),error.message,"err");return;}lead.telefone=wa;lead.origem=base;showMsg(m.querySelector("#d-msg"),"WhatsApp e base salvos.","ok");};
+  m.querySelector("#d-optout").onclick=async()=>{if(!lead.email){showMsg(m.querySelector("#d-msg"),"Lead sem e-mail — não dá para opt-out.","warn");return;}
+    if(!confirm("Mover "+(lead.email||lead.nome)+" para OPT-OUT? Não poderá mais ser contatado por ninguém."))return;
+    await sb.from("opt_out").upsert({email:lead.email.toLowerCase(),nome:lead.nome,motivo:"Movido pelo comercial",data:new Date().toLocaleDateString("pt-BR")});
+    toastInApp("Movido para opt-out.");close(m);if(CURVIEW==="leads")renderLeads();};
 }
 
 /* ===== DISPONÍVEIS ===== */
@@ -456,9 +475,9 @@ async function loadDisp(){
   $("#d-count").textContent=(count!=null?count.toLocaleString("pt-BR"):"?")+" disponíveis";
   $("#d-page").textContent="página "+(DISP_PAGE+1);
   if(!data||!data.length){t.innerHTML=`<div class="empty">Nada aqui com esse filtro.</div>`;return;}
-  t.innerHTML=`<table class="grid"><thead><tr><th>Nome</th><th>E-mail</th><th>Fonte</th><th>Empresa/Área</th><th></th></tr></thead><tbody>${
-    data.map(c=>`<tr><td>${esc(c.nome||"—")}</td><td>${esc(c.email)}</td><td><span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></td>
-      <td>${esc(c.empresa||c.area||"")}</td><td><button class="btn btn-primary btn-sm" data-act='${esc(JSON.stringify(c))}'>Ativar</button></td></tr>`).join("")}</tbody></table>`;
+  t.innerHTML=`<table class="grid"><thead><tr><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Fonte</th><th>Empresa/Área</th><th></th></tr></thead><tbody>${
+    data.map(c=>`<tr><td>${esc(c.nome||"—")}</td><td>${esc(c.email)}</td><td>${waHtml(c.telefone)}</td><td><span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></td>
+      <td>${esc(c.empresa||c.area||"")}</td><td style="white-space:nowrap"><button class="btn btn-primary btn-sm" data-act='${esc(JSON.stringify(c))}'>Ativar</button> ${actBtns({email:c.email,nome:c.nome,origem:c.origem,lead:false})}</td></tr>`).join("")}</tbody></table>`;
   t.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>openActivate(JSON.parse(b.dataset.act)));
 }
 async function exportDisp(){
@@ -607,7 +626,7 @@ async function loadDisparados(){
       <td>${esc(d.campanhas?d.campanhas.nome:"—")}</td>
       <td>${fmtd(d.data)}<br><span class="small">${days(d.data)!=null?("há "+days(d.data)+"d"):""}</span></td>
       <td style="white-space:nowrap"><button class="btn btn-primary btn-sm" data-resp="${d.id}">Respondeu</button>
-        <button class="btn btn-sec btn-sm" data-sem="${d.id}">Sem resposta</button></td></tr>`).join("")}</tbody></table>`;
+        <button class="btn btn-sec btn-sm" data-sem="${d.id}">Sem resposta</button> ${actBtns({email:d.email,nome:d.nome,origem:d.origem,lead:false})}</td></tr>`).join("")}</tbody></table>`;
   t.querySelectorAll("[data-resp]").forEach(b=>b.onclick=()=>responder(b.dataset.resp));
   t.querySelectorAll("[data-sem]").forEach(b=>b.onclick=async()=>{if(!confirm("Marcar como sem resposta? Ele volta para Disponíveis."))return;await sb.from("disparos").update({status:"Sem resposta"}).eq("id",b.dataset.sem);loadDisparados();});
 }
@@ -617,6 +636,58 @@ async function responder(id){
   toastInApp("Virou lead ativo.");openLead(data);
 }
 
+/* ===== contato: WhatsApp + ações padrão (opt-out / mover base / outros MBAs) ===== */
+function waDigits(t){return (t||"").replace(/\D/g,"");}
+function waLink(t){const d=waDigits(t);if(!d)return null;return "https://wa.me/"+(d.length<=11?("55"+d):d);}
+function waHtml(t){const l=waLink(t);return l?`<a href="${l}" target="_blank" title="Abrir no WhatsApp">📱 ${esc(t)}</a>`:(t?esc(t):'<span class="small">—</span>');}
+function actBtns(ctx){const payO=esc(JSON.stringify({email:ctx.email||null,nome:ctx.nome||null}));
+  const payB=esc(JSON.stringify({email:ctx.email||null,nome:ctx.nome||null,origem:ctx.origem||null,lead:!!ctx.lead,id:ctx.id||null}));
+  return `<button class="btn btn-sec btn-sm" data-movebase='${payB}'>Mover p/ base</button> <button class="btn btn-danger btn-sm" data-optout='${payO}'>Opt-out</button>`;}
+async function optOutContato(email,nome,after){
+  if(!email){toastInApp("Contato sem e-mail — não dá para pôr em opt-out.");return;}
+  if(!confirm("Mover "+(nome||email)+" para OPT-OUT?\nNão poderá mais ser contatado por ninguém e sai das listas."))return;
+  const{error}=await sb.from("opt_out").upsert({email:email.toLowerCase(),nome:nome||null,motivo:"Movido pelo comercial",data:new Date().toLocaleDateString("pt-BR")});
+  if(error){toastInApp("Erro: "+error.message);return;}
+  toastInApp((nome||email)+" → opt-out.");if(after)after();}
+function applyBaseMailing(email){return async base=>{const{error}=await sb.from("mailing_contacts").update({origem:base}).ilike("email",email);if(error)throw error;};}
+function applyBaseLead(id){return async base=>{const{error}=await sb.from("leads").update({origem:base}).eq("id",id);if(error)throw error;};}
+function openMoverBase(ctx){
+  const m=el(`<div class="overlay"><div class="modal" style="max-width:420px"><h3>Mover para base / fonte</h3>
+    <p class="small">${esc(ctx.nome||"Contato")} — base atual: <b>${esc(ctx.current||"—")}</b>. Escolha a nova:</p>
+    <div class="mba-pick" style="margin-top:8px">${BASES.map(b=>`<label style="cursor:pointer"><input type="radio" name="mbbase" value="${esc(b)}" ${b===ctx.current?"checked":""}> ${esc(b)}</label>`).join("")}</div>
+    <div class="modal-actions"><div class="spacer"></div><button class="btn btn-sec" data-close>Cancelar</button><button class="btn btn-primary" id="mb-save">Mover</button></div>
+    <div class="msg" id="mb-msg"></div></div></div>`);
+  mount(m);
+  m.querySelector("#mb-save").onclick=async()=>{const sel=m.querySelector('input[name="mbbase"]:checked');
+    if(!sel){showMsg(m.querySelector("#mb-msg"),"Escolha uma base.","err");return;}
+    m.querySelector("#mb-save").disabled=true;
+    try{await ctx.apply(sel.value);close(m);toastInApp("Movido para a base "+sel.value+".");if(ctx.after)ctx.after();}
+    catch(e){showMsg(m.querySelector("#mb-msg"),e.message||"Erro.","err");m.querySelector("#mb-save").disabled=false;}};
+}
+function openOutrosMbas(lead,after){
+  const have=new Set((lead.lead_mbas||[]).map(x=>x.mba));const opts=MBAS.filter(x=>!have.has(x));
+  if(!opts.length){toastInApp("Este lead já está em todos os MBAs.");return;}
+  const m=el(`<div class="overlay"><div class="modal"><h3>Outros MBAs — ${esc(lead.nome)}</h3>
+    <p class="small">Demonstrou interesse: ofereça outros MBAs. Os marcados entram como <b>Convidado</b>.</p>
+    <div class="mba-pick" style="margin-top:8px">${opts.map(x=>`<label><input type="checkbox" value="${esc(x)}"> ${esc(x.replace('MBA em ',''))}</label>`).join("")}</div>
+    <div class="modal-actions"><div class="spacer"></div><button class="btn btn-sec" data-close>Cancelar</button><button class="btn btn-primary" id="om-save">Adicionar</button></div>
+    <div class="msg" id="om-msg"></div></div></div>`);
+  mount(m);
+  m.querySelector("#om-save").onclick=async()=>{const sel=[...m.querySelectorAll(".mba-pick input:checked")].map(x=>x.value);
+    if(!sel.length){showMsg(m.querySelector("#om-msg"),"Selecione ao menos um MBA.","err");return;}
+    m.querySelector("#om-save").disabled=true;
+    try{const rows=sel.map(x=>({lead_id:lead.id,mba:x,status:"Convidado"}));const{data,error}=await sb.from("lead_mbas").insert(rows).select();if(error)throw error;
+      (data||[]).forEach(d=>lead.lead_mbas.push(d));close(m);toastInApp(sel.length+" MBA(s) adicionado(s).");if(after)after();}
+    catch(e){showMsg(m.querySelector("#om-msg"),e.message||"Erro.","err");m.querySelector("#om-save").disabled=false;}};
+}
+function afterContactChange(){if(CURVIEW==="consulta"){const q=$("#q");if(q&&q.value.trim())doLookup();}else refreshCur();}
+document.addEventListener("click",ev=>{
+  const bo=ev.target.closest("[data-optout]");
+  if(bo){let p={};try{p=JSON.parse(bo.dataset.optout);}catch(e){}optOutContato(p.email,p.nome,afterContactChange);return;}
+  const bb=ev.target.closest("[data-movebase]");
+  if(bb){let p={};try{p=JSON.parse(bb.dataset.movebase);}catch(e){}
+    openMoverBase({nome:p.nome,current:p.origem,apply:p.lead?applyBaseLead(p.id):applyBaseMailing(p.email),after:afterContactChange});return;}
+});
 /* ===== modal infra ===== */
 function mount(node){$("#modal-root").appendChild(node);node.addEventListener("click",e=>{if(e.target===node)close(node);});node.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>close(node));}
 function close(node){node.remove();}
