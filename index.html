@@ -158,9 +158,10 @@ const MBAS=["MBA em Analytics e Ciência de Dados em Negócios","MBA em Branding
 const CANAIS=["WhatsApp","Ligação","E-mail","Presencial","Outro"];
 const STATUSES=["Convidado","Interesse","Matriculado","Sem interesse"];
 const BASES=["Apollo","Evento","Ex-aluno","Comunidade","Manual"];
+const PERSONAS=["MBA em Desenvolvimento Humano e Organizacional","MBA em Logística e Negócios Internacionais","MBA em Branding e Estratégia de Marca","MBA em Marketing","MBA em Gestão Estratégica e Econômica de Negócios"];
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 
-let USER=null, ME={nome:null,email:null}, channel=null, CURVIEW="consulta";
+let USER=null, ME={nome:null,email:null}, channel=null, CURVIEW="consulta", HAS_PERSONA=null;
 
 /* ===== helpers ===== */
 const $=s=>document.querySelector(s);
@@ -269,6 +270,7 @@ async function doLookup(){
       html+=`<div class="result avail"><h4>${esc(c.nome||c.email)} <span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></h4>
       <div class="line">${esc(c.email||"")} ${c.empresa?("· "+esc(c.empresa)):""}</div>
       <div class="line">WhatsApp: ${waHtml(c.telefone)}</div>
+      ${c.persona?`<div class="line">Persona (MBA-alvo): <b>${esc(c.persona.replace('MBA em ',''))}</b></div>`:""}
       ${c.origem_detalhe?`<div class="line">Fonte: ${esc(c.origem_detalhe)}</div>`:""}${c.area?`<div class="line">Área/curso: ${esc(c.area)}</div>`:""}
       <div style="display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:4px"><button class="btn btn-primary btn-sm" data-activate='${j1(c)}'>Ativar este contato</button> ${actBtns({email:c.email,nome:c.nome,origem:c.origem,lead:false})}</div></div>`;});
     if(!html)html=`<div class="empty">Nada encontrado para "<b>${esc(term)}</b>". Se for um contato novo, use <b>+ Contato novo</b>.</div>`;
@@ -445,6 +447,7 @@ async function renderDisponiveis(){
     <div class="toolbar">
       <input id="d-q" class="inp grow" placeholder="Buscar nome/e-mail/empresa…"/>
       <select id="d-fonte" class="inp"><option value="">Todas as fontes</option><option>Apollo</option><option>Evento</option><option>Ex-aluno</option><option>Comunidade</option></select>
+      <select id="d-persona" class="inp hidden"><option value="">Todas as personas (MBA-alvo)</option>${PERSONAS.map(p=>`<option value="${esc(p)}">${esc(p.replace('MBA em ',''))}</option>`).join("")}<option value="__none__">— Sem persona —</option></select>
       <button class="btn btn-sec" id="d-reload">Buscar</button>
       <button class="btn btn-sec" id="d-export">Exportar CSV</button>
       <button class="btn btn-primary" id="d-disparo">📣 Registrar disparo</button>
@@ -458,32 +461,38 @@ async function renderDisponiveis(){
     v.querySelector("#d-next").onclick=()=>{DISP_PAGE++;loadDisp();};
     v.querySelector("#d-export").onclick=exportDisp;
     v.querySelector("#d-disparo").onclick=openDisparo;
+    v.querySelector("#d-persona").onchange=()=>{DISP_PAGE=0;loadDisp();};
   }
   loadDisp();
 }
+async function detectPersona(){if(HAS_PERSONA!==null)return HAS_PERSONA;const{error}=await sb.from("v_disponiveis").select("persona").limit(1);HAS_PERSONA=!error;return HAS_PERSONA;}
+function personaVal(){const s=$("#d-persona");return s?s.value:"";}
 function dispQuery(){
   let q=sb.from("v_disponiveis").select("*",{count:"exact"});
-  const term=$("#d-q").value.trim(),fonte=$("#d-fonte").value;
+  const term=$("#d-q").value.trim(),fonte=$("#d-fonte").value,persona=personaVal();
   if(fonte)q=q.eq("origem",fonte);
+  if(persona==="__none__")q=q.is("persona",null);else if(persona)q=q.eq("persona",persona);
   if(term){const like="%"+term.replace(/[%,]/g,"")+"%";q=q.or(`email.ilike.${like},nome.ilike.${like},empresa.ilike.${like}`);}
   return q;
 }
 async function loadDisp(){
+  await detectPersona();const ps=$("#d-persona");if(ps)ps.classList.toggle("hidden",HAS_PERSONA!==true);
   const t=$("#d-table");t.innerHTML=`<p class="small">Carregando…</p>`;
   const{data,count,error}=await dispQuery().order("nome").range(DISP_PAGE*DISP_SZ,DISP_PAGE*DISP_SZ+DISP_SZ-1);
   if(error){t.innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return;}
   $("#d-count").textContent=(count!=null?count.toLocaleString("pt-BR"):"?")+" disponíveis";
   $("#d-page").textContent="página "+(DISP_PAGE+1);
   if(!data||!data.length){t.innerHTML=`<div class="empty">Nada aqui com esse filtro.</div>`;return;}
-  t.innerHTML=`<table class="grid"><thead><tr><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Fonte</th><th>Empresa/Área</th><th></th></tr></thead><tbody>${
-    data.map(c=>`<tr><td>${esc(c.nome||"—")}</td><td>${esc(c.email)}</td><td>${waHtml(c.telefone)}</td><td><span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></td>
+  const hp=HAS_PERSONA===true;
+  t.innerHTML=`<table class="grid"><thead><tr><th>Nome</th><th>E-mail</th><th>WhatsApp</th><th>Fonte</th>${hp?'<th>Persona (MBA-alvo)</th>':''}<th>Empresa/Área</th><th></th></tr></thead><tbody>${
+    data.map(c=>`<tr><td>${esc(c.nome||"—")}</td><td>${esc(c.email)}</td><td>${waHtml(c.telefone)}</td><td><span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></td>${hp?('<td>'+(c.persona?'<span class="badge" style="background:#5a53b5">'+esc(c.persona.replace('MBA em ',''))+'</span>':'<span class="small">—</span>')+'</td>'):''}
       <td>${esc(c.empresa||c.area||"")}</td><td style="white-space:nowrap"><button class="btn btn-primary btn-sm" data-act='${j1(c)}'>Ativar</button> ${actBtns({email:c.email,nome:c.nome,origem:c.origem,lead:false})}</td></tr>`).join("")}</tbody></table>`;
   t.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>openActivate(JSON.parse(b.dataset.act)));
 }
 async function exportDisp(){
   const{data,error}=await dispQuery().order("nome").limit(5000);
   if(error){alert(error.message);return;}
-  const cols=["email","nome","telefone","empresa","cargo","origem","origem_detalhe","area"];
+  const cols=["email","nome","telefone","empresa","cargo","origem","persona","origem_detalhe","area"];
   const csv=[cols.join(";")].concat((data||[]).map(r=>cols.map(c=>`"${String(r[c]==null?"":r[c]).replace(/"/g,'""')}"`).join(";"))).join("\n");
   const blob=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="disponiveis_mailing.csv";a.click();
@@ -564,14 +573,15 @@ async function renderConfig(){
 
 /* ===== DISPARO EM MASSA ===== */
 async function dispCount(){
-  const fonte=$("#d-fonte").value, term=$("#d-q").value.trim();
+  const fonte=$("#d-fonte").value, term=$("#d-q").value.trim(), persona=personaVal();
   let q=sb.from("v_disponiveis").select("email",{count:"exact",head:true});
   if(fonte)q=q.eq("origem",fonte);
+  if(persona==="__none__")q=q.is("persona",null);else if(persona)q=q.eq("persona",persona);
   if(term){const like="%"+term.replace(/[%,]/g,"")+"%";q=q.or(`email.ilike.${like},nome.ilike.${like},empresa.ilike.${like}`);}
   const{count}=await q; return count||0;
 }
 function openDisparo(){
-  const fonte=$("#d-fonte").value, term=$("#d-q").value.trim();
+  const fonte=$("#d-fonte").value, term=$("#d-q").value.trim(), persona=(HAS_PERSONA&&personaVal()&&personaVal()!=="__none__")?personaVal():null;
   const m=el(`<div class="overlay"><div class="modal"><h3>📣 Registrar disparo em massa</h3>
     <p class="small">Isto só <b>registra</b> que o disparo foi feito — o envio é por fora, na sua mala direta (use o <b>Exportar CSV</b> para a lista). Os contatos saem de "Disponíveis" por 60 dias.</p>
     <div class="grid2" style="margin-top:10px">
@@ -581,20 +591,22 @@ function openDisparo(){
       <div class="field full"><label>MBAs do disparo (viram "Convidado" quando a pessoa responder)</label>
         <div class="mba-pick">${MBAS.map(x=>`<label><input type="checkbox" value="${esc(x)}"> ${esc(x.replace('MBA em ',''))}</label>`).join("")}</div></div>
     </div>
-    <div class="msg info" style="display:block" id="ds-filtro">Filtro atual: fonte <b>${esc(fonte||"todas")}</b>${term?(' · busca "'+esc(term)+'"'):""} — calculando…</div>
+    <div class="msg info" style="display:block" id="ds-filtro">Filtro atual: fonte <b>${esc(fonte||"todas")}</b>${persona?(' · persona <b>'+esc(persona.replace('MBA em ',''))+'</b>'):""}${term?(' · busca "'+esc(term)+'"'):""} — calculando…</div>
     <div class="modal-actions"><div class="spacer"></div>
       <button class="btn btn-sec" data-close>Cancelar</button>
       <button class="btn btn-primary" id="ds-save" disabled>Registrar disparo</button></div>
     <div class="msg" id="ds-msg"></div></div></div>`);
   mount(m);
-  dispCount().then(n=>{ m.querySelector("#ds-filtro").innerHTML=`Filtro atual: fonte <b>${esc(fonte||"todas")}</b>${term?(' · busca "'+esc(term)+'"'):""} → <b>${n.toLocaleString("pt-BR")} contatos</b> serão marcados como disparados.`; m.querySelector("#ds-save").disabled=false; });
+  dispCount().then(n=>{ m.querySelector("#ds-filtro").innerHTML=`Filtro atual: fonte <b>${esc(fonte||"todas")}</b>${persona?(' · persona <b>'+esc(persona.replace('MBA em ',''))+'</b>'):""}${term?(' · busca "'+esc(term)+'"'):""} → <b>${n.toLocaleString("pt-BR")} contatos</b> serão marcados como disparados.`; m.querySelector("#ds-save").disabled=false; });
   m.querySelector("#ds-save").onclick=async()=>{
     const nome=m.querySelector("#ds-nome").value.trim();
     if(!nome){showMsg(m.querySelector("#ds-msg"),"Dê um nome à campanha.","err");return;}
     const mbas=[...m.querySelectorAll(".mba-pick input:checked")].map(x=>x.value);
     m.querySelector("#ds-save").disabled=true;
     try{
-      const{data,error}=await sb.rpc("registrar_disparo",{p_nome:nome,p_mbas:mbas,p_canal:m.querySelector("#ds-canal").value.trim(),p_fonte:fonte||null,p_search:term||null,p_responsavel:m.querySelector("#ds-resp").value.trim()||ME.nome,p_responsavel_email:ME.email});
+      const params={p_nome:nome,p_mbas:mbas,p_canal:m.querySelector("#ds-canal").value.trim(),p_fonte:fonte||null,p_search:term||null,p_responsavel:m.querySelector("#ds-resp").value.trim()||ME.nome,p_responsavel_email:ME.email};
+      if(persona)params.p_persona=persona;
+      const{data,error}=await sb.rpc("registrar_disparo",params);
       if(error)throw error;
       close(m);toastInApp("Disparo registrado para "+((data&&data.total)||0)+" contatos.");loadDisp();
     }catch(e){showMsg(m.querySelector("#ds-msg"),e.message||"Erro.","err");m.querySelector("#ds-save").disabled=false;}
