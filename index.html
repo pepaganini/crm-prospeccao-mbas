@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CRM Prospecção MBAs</title>
+<style>
+  :root{
+    --bg:#f4f6fb;--card:#fff;--ink:#1f2430;--muted:#6b7280;--line:#e5e8ef;
+    --brand:#2d4a8a;--brand2:#3f6fd1;--danger:#c0392b;--ok:#1e8e5a;--warn:#b5760a;
+    --Convidado:#3f6fd1;--Interesse:#c98a12;--Matriculado:#1e8e5a;--SemInteresse:#8a94a6;
+    --Apollo:#7a5cc6;--Evento:#0f8ea8;--ExAluno:#c98a12;--Comunidade:#1e8e5a;--Manual:#8a94a6;
+    --shadow:0 1px 3px rgba(18,28,54,.08),0 2px 12px rgba(18,28,54,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  button{font-family:inherit;cursor:pointer}
+  input,select,textarea{font-family:inherit;font-size:14px}
+  .hidden{display:none!important}
+  a{color:var(--brand)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:none;border-radius:9px;padding:10px 15px;font-weight:600;font-size:14px}
+  .btn-primary{background:var(--brand);color:#fff}.btn-primary:hover{background:#26407a}
+  .btn-sec{background:#eef1f7;color:var(--ink);border:1px solid var(--line)}.btn-sec:hover{background:#e7ecf7}
+  .btn-danger{background:#fff;color:var(--danger);border:1px solid #f0c7c2}.btn-danger:hover{background:#fdecea}
+  .btn-sm{padding:6px 10px;font-size:12.5px;border-radius:8px}
+  .msg{margin-top:12px;padding:10px 12px;border-radius:9px;font-size:13px;line-height:1.45;display:none}
+  .msg.err{background:#fdecea;color:#a3271b;display:block}
+  .msg.ok{background:#e7f6ee;color:#13694a;display:block}
+  .msg.info{background:#eef2fb;color:#2d4a8a;display:block}
+  .msg.warn{background:#fff6e6;color:#8a5a08;display:block}
+
+  /* Login */
+  #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .login-card{background:#fff;width:100%;max-width:400px;border-radius:16px;box-shadow:var(--shadow);padding:34px 30px}
+  .login-card h1{font-size:20px;margin:0 0 4px}.login-card .sub{margin:0 0 22px;color:var(--muted);font-size:14px}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+  .field input,.field select,.field textarea{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:9px;outline:none;background:#fff}
+  .field textarea{min-height:60px;resize:vertical}
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--brand2);box-shadow:0 0 0 3px rgba(63,111,209,.15)}
+  .login-switch{margin-top:13px;text-align:center;font-size:13px;color:var(--muted)}
+  .login-switch a{font-weight:600;text-decoration:none;cursor:pointer}
+
+  /* Shell */
+  header.app{position:sticky;top:0;z-index:30;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:9px 16px;flex-wrap:wrap}
+  .logo{font-weight:800;color:var(--brand);font-size:15px;white-space:nowrap}
+  .logo small{display:block;font-weight:600;color:var(--muted);font-size:10.5px}
+  nav.tabs{display:flex;gap:2px;margin-left:10px;flex-wrap:wrap}
+  nav.tabs button{background:transparent;border:none;padding:8px 13px;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--muted)}
+  nav.tabs button.active{background:#eef2fb;color:var(--brand)}
+  header.app .spacer{flex:1}
+  .rt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .dot{width:9px;height:9px;border-radius:50%;background:#c3c8d2}.dot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(30,142,90,.18)}
+  .who{font-size:13px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  main{padding:18px;max-width:1180px;margin:0 auto}
+  h2.page{font-size:18px;margin:2px 0 14px}
+  .toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+  .inp{padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;outline:none}
+  .inp:focus{border-color:var(--brand2)}
+  .grow{flex:1;min-width:200px}
+  .count{font-size:13px;color:var(--muted)}
+
+  .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;color:#fff}
+  .b-Apollo{background:var(--Apollo)}.b-Evento{background:var(--Evento)}.b-Exaluno{background:var(--ExAluno)}
+  .b-Comunidade{background:var(--Comunidade)}.b-Manual{background:var(--Manual)}
+  .st{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;color:#fff}
+  .st-Convidado{background:var(--Convidado)}.st-Interesse{background:var(--Interesse)}
+  .st-Matriculado{background:var(--Matriculado)}.st-Seminteresse{background:var(--SemInteresse)}
+
+  table.grid{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  table.grid th,table.grid td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:top}
+  table.grid th{background:#f7f9fc;font-size:12px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted)}
+  table.grid tr:last-child td{border-bottom:none}
+  table.grid tr.click:hover{background:#f7f9fc;cursor:pointer}
+  .empty{padding:26px;text-align:center;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:12px}
+
+  .result{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .result h4{margin:0 0 4px;font-size:15px}
+  .result .line{font-size:13px;color:var(--muted);margin:2px 0}
+  .result.optout{border-color:#f0c7c2;background:#fdf1f0}
+  .result.lead{border-left:4px solid var(--brand2)}
+  .result.avail{border-left:4px solid var(--Comunidade)}
+
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(20,28,48,.45);display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;z-index:50;overflow-y:auto}
+  .modal{background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(18,28,54,.3);width:100%;max-width:560px;padding:22px}
+  .modal h3{margin:0 0 14px;font-size:17px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .full{grid-column:1/-1}
+  .mba-pick{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+  .mba-pick label{display:flex;align-items:center;gap:6px;background:#f3f6fc;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;cursor:pointer}
+  .mba-pick input{width:auto}
+  .modal-actions{display:flex;gap:9px;margin-top:16px;align-items:center}
+  .modal-actions .spacer{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:#f3f6fc;border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12.5px;margin:3px 3px 0 0}
+  .mba-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .mba-row .nm{flex:1;font-weight:600;font-size:13.5px;min-width:140px}
+  .fu{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .fu .meta{color:var(--muted);font-size:12px}
+  .small{font-size:12px;color:var(--muted);line-height:1.5}
+  .kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:130px;box-shadow:var(--shadow)}
+  .kpi .v{font-size:24px;font-weight:800}.kpi .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+  .bar{height:10px;border-radius:6px;background:#eef1f7;overflow:hidden}.bar>span{display:block;height:100%}
+  @media(max-width:620px){.grid2{grid-template-columns:1fr}nav.tabs{order:5;width:100%}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="login-card">
+    <h1>CRM · Prospecção MBAs</h1>
+    <p class="sub">Universidade Positivo · Escola de Negócios</p>
+    <div class="field"><label>E-mail</label><input id="auth-email" type="email" autocomplete="username" placeholder="voce@up.edu.br"/></div>
+    <div class="field"><label>Senha</label><input id="auth-pass" type="password" autocomplete="current-password" placeholder="••••••••"/></div>
+    <button class="btn btn-primary" id="btn-login" style="width:100%">Entrar</button>
+    <div class="login-switch">Primeiro acesso? <a id="to-signup">Criar conta</a></div>
+    <div class="msg" id="auth-msg"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <header class="app">
+    <div class="logo">CRM Prospecção<small>MBAs · Universidade Positivo</small></div>
+    <nav class="tabs" id="tabs">
+      <button data-v="consulta" class="active">Consultar / Ativar</button>
+      <button data-v="leads">Leads ativados</button>
+      <button data-v="disponiveis">Disponíveis</button>
+      <button data-v="relatorios">Relatórios</button>
+      <button data-v="config">Equipe / Opt-out</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="rt"><span class="dot" id="rt-dot"></span><span id="rt-label">…</span></div>
+    <span class="who" id="who"></span>
+    <button class="btn btn-sec btn-sm" id="btn-logout">Sair</button>
+  </header>
+  <main>
+    <div id="view-consulta"></div>
+    <div id="view-leads" class="hidden"></div>
+    <div id="view-disponiveis" class="hidden"></div>
+    <div id="view-relatorios" class="hidden"></div>
+    <div id="view-config" class="hidden"></div>
+  </main>
+</div>
+
+<div id="modal-root"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ===== CONFIG ===== */
+const SUPABASE_URL="https://wcatylsdtoifyabhbsxl.supabase.co";
+const SUPABASE_KEY="sb_publishable_MjlY-lSi2ujRCFOYKvWvIw_RusdV756";
+const MBAS=["MBA em Analytics e Ciência de Dados em Negócios","MBA em Branding e Estratégia de Marca","MBA em Desenvolvimento Humano e Organizacional","MBA em Gestão Aduaneira, Tributária e Cambial","MBA em Gestão Estratégica e Econômica de Negócios","MBA em Gestão de Produtos Digitais","MBA em Inteligência Artificial Aplicada aos Negócios","MBA em Inteligência de Mercado e Ambiente Competitivo","MBA em Logística e Negócios Internacionais","MBA em Marketing","MBA em Startup Building - Gestão Estratégica, Inovação e Governança"];
+const CANAIS=["WhatsApp","Ligação","E-mail","Presencial","Outro"];
+const STATUSES=["Convidado","Interesse","Matriculado","Sem interesse"];
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+
+let USER=null, ME={nome:null,email:null}, channel=null, CURVIEW="consulta";
+
+/* ===== helpers ===== */
+const $=s=>document.querySelector(s);
+const el=(h)=>{const d=document.createElement('div');d.innerHTML=h.trim();return d.firstChild;};
+const esc=s=>(s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cls=s=>(s||"").replace(/[^a-zA-Z0-9]/g,"");
+const fmtd=d=>d?String(d).split("-").reverse().join("/"):"";
+const days=d=>{if(!d)return null;const ms=Date.now()-new Date(d).getTime();return Math.floor(ms/86400000);};
+function toast(t,type){const m=$("#auth-msg");if($("#login").classList.contains("hidden"))return alert(t);showMsg(m,t,type);}
+function showMsg(e,t,ty){e.className="msg "+ty;e.textContent=t;}
+function clearMsg(e){e.className="msg";e.textContent="";}
+
+/* ===== AUTH ===== */
+let signup=false;
+$("#to-signup").onclick=()=>{signup=!signup;$("#btn-login").textContent=signup?"Criar conta":"Entrar";clearMsg($("#auth-msg"));};
+$("#btn-login").onclick=async()=>{
+  const email=$("#auth-email").value.trim().toLowerCase(),pass=$("#auth-pass").value,m=$("#auth-msg");
+  if(!email||!pass){showMsg(m,"Preencha e-mail e senha.","err");return;}
+  $("#btn-login").disabled=true;
+  try{
+    if(signup){const{error}=await sb.auth.signUp({email,password:pass});if(error)throw error;
+      showMsg(m,"Conta criada! Confirme pelo e-mail enviado a "+email+" e depois clique em Entrar.","ok");signup=false;$("#btn-login").textContent="Entrar";}
+    else{const{error}=await sb.auth.signInWithPassword({email,password:pass});if(error)throw error;}
+  }catch(e){let t=e.message||"Erro.";if(/Email not confirmed/i.test(t))t="E-mail ainda não confirmado — veja sua caixa (e spam).";
+    if(/Invalid login/i.test(t))t="E-mail ou senha incorretos.";if(/already/i.test(t))t="Este e-mail já tem conta. Clique em Entrar.";showMsg(m,t,"err");}
+  finally{$("#btn-login").disabled=false;}
+};
+$("#auth-pass").addEventListener("keydown",e=>{if(e.key==="Enter")$("#btn-login").click();});
+$("#btn-logout").onclick=()=>sb.auth.signOut();
+
+sb.auth.onAuthStateChange(async(_e,session)=>{
+  if(session&&session.user){
+    USER=session.user;
+    try{await sb.realtime.setAuth(session.access_token);}catch(e){}
+    const{data}=await sb.from("app_users").select("email,nome").eq("email",USER.email).maybeSingle();
+    if(!data){showMsg($("#auth-msg"),"Seu e-mail ("+USER.email+") não está autorizado. Peça para liberarem na aba Equipe.","info");await sb.auth.signOut();return;}
+    ME={nome:data.nome||USER.email,email:USER.email};
+    enterApp();
+  }else{USER=null;$("#login").classList.remove("hidden");$("#app").classList.add("hidden");if(channel){sb.removeChannel(channel);channel=null;}}
+});
+
+function enterApp(){
+  $("#login").classList.add("hidden");$("#app").classList.remove("hidden");
+  $("#who").textContent=ME.nome;
+  subscribe();switchView("consulta");
+}
+function subscribe(){
+  if(channel)sb.removeChannel(channel);
+  channel=sb.channel("crm-rt")
+    .on("postgres_changes",{event:"*",schema:"public",table:"leads"},()=>refreshCur())
+    .on("postgres_changes",{event:"*",schema:"public",table:"lead_mbas"},()=>refreshCur())
+    .on("postgres_changes",{event:"*",schema:"public",table:"follow_ups"},()=>refreshCur())
+    .subscribe(st=>{const on=st==="SUBSCRIBED";$("#rt-dot").classList.toggle("on",on);$("#rt-label").textContent=on?"ao vivo":"…";});
+}
+function refreshCur(){ if(CURVIEW==="leads")renderLeads();else if(CURVIEW==="relatorios")renderRelatorios();else if(CURVIEW==="disponiveis")renderDisponiveis(); }
+
+/* ===== NAV ===== */
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(b)switchView(b.dataset.v);});
+function switchView(v){
+  CURVIEW=v;
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active",b.dataset.v===v));
+  ["consulta","leads","disponiveis","relatorios","config"].forEach(x=>$("#view-"+x).classList.toggle("hidden",x!==v));
+  if(v==="consulta")renderConsulta();if(v==="leads")renderLeads();if(v==="disponiveis")renderDisponiveis();
+  if(v==="relatorios")renderRelatorios();if(v==="config")renderConfig();
+}
+
+/* ===== CONSULTA / LOOKUP ===== */
+function renderConsulta(){
+  $("#view-consulta").innerHTML=`
+    <h2 class="page">Consultar / Ativar contato</h2>
+    <div class="toolbar">
+      <input id="q" class="inp grow" placeholder="Digite e-mail ou nome do contato e Enter…"/>
+      <button class="btn btn-primary" id="q-go">Consultar</button>
+      <button class="btn btn-sec" id="q-new">+ Contato novo (fora do mailing)</button>
+    </div>
+    <div id="q-res"></div>
+    <p class="small">A base de mailing fica por trás: aqui ela só responde se o contato já existe e de qual fonte (Apollo, evento, ex-aluno, comunidade), se já foi ativado por alguém e se está em opt-out.</p>`;
+  $("#q-go").onclick=doLookup;$("#q-new").onclick=()=>openActivate({});
+  $("#q").addEventListener("keydown",e=>{if(e.key==="Enter")doLookup();});
+  $("#q").focus();
+}
+async function doLookup(){
+  const term=$("#q").value.trim();const box=$("#q-res");
+  if(!term){box.innerHTML="";return;}
+  box.innerHTML=`<p class="small">Procurando…</p>`;
+  const like="%"+term.replace(/[%,]/g,"")+"%";
+  try{
+    const[oo,ld,mc]=await Promise.all([
+      sb.from("opt_out").select("*").or(`email.ilike.${like},nome.ilike.${like}`).limit(10),
+      sb.from("leads").select("*,lead_mbas(*)").or(`email.ilike.${like},nome.ilike.${like}`).limit(10),
+      sb.from("mailing_contacts").select("*").or(`email.ilike.${like},nome.ilike.${like}`).limit(15)
+    ]);
+    const optEmails=new Set((oo.data||[]).map(x=>(x.email||"").toLowerCase()));
+    const leadEmails=new Set((ld.data||[]).map(x=>(x.email||"").toLowerCase()));
+    let html="";
+    (oo.data||[]).forEach(x=>{html+=`<div class="result optout"><h4>🚫 ${esc(x.nome||x.email)} — NÃO CONTATAR (opt-out)</h4>
+      <div class="line">${esc(x.email||"")} · pediu saída: ${esc(x.motivo||"—")} ${x.data?("· "+esc(x.data)):""}</div></div>`;});
+    (ld.data||[]).forEach(l=>{const mbs=(l.lead_mbas||[]).map(m=>`<span class="st st-${cls(m.status)}">${esc(m.mba.replace('MBA em ',''))}: ${esc(m.status)}</span>`).join(" ");
+      html+=`<div class="result lead"><h4>${esc(l.nome)} — já ativado</h4>
+      <div class="line">Responsável: <b>${esc(l.responsavel||"—")}</b> · ativado em ${fmtd(l.data_ativacao)} · ${l.tipo}${l.email?(" · "+esc(l.email)):""}</div>
+      <div style="margin:6px 0">${mbs||'<span class="small">sem MBA</span>'}</div>
+      <button class="btn btn-sec btn-sm" data-openlead="${l.id}">Abrir lead</button></div>`;});
+    (mc.data||[]).forEach(c=>{const e=(c.email||"").toLowerCase();if(optEmails.has(e)||leadEmails.has(e))return;
+      html+=`<div class="result avail"><h4>${esc(c.nome||c.email)} <span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></h4>
+      <div class="line">${esc(c.email||"")} ${c.telefone?("· "+esc(c.telefone)):""} ${c.empresa?("· "+esc(c.empresa)):""}</div>
+      ${c.origem_detalhe?`<div class="line">Fonte: ${esc(c.origem_detalhe)}</div>`:""}${c.area?`<div class="line">Área/curso: ${esc(c.area)}</div>`:""}
+      <button class="btn btn-primary btn-sm" data-activate='${esc(JSON.stringify(c))}'>Ativar este contato</button></div>`;});
+    if(!html)html=`<div class="empty">Nada encontrado para "<b>${esc(term)}</b>". Se for um contato novo, use <b>+ Contato novo</b>.</div>`;
+    box.innerHTML=html;
+    box.querySelectorAll("[data-openlead]").forEach(b=>b.onclick=()=>openLead(b.dataset.openlead));
+    box.querySelectorAll("[data-activate]").forEach(b=>b.onclick=()=>openActivate(JSON.parse(b.dataset.activate)));
+  }catch(e){box.innerHTML=`<div class="msg err">Erro na consulta: ${esc(e.message)}. (O backend pode ainda não estar configurado.)</div>`;}
+}
+
+/* ===== ATIVAR (criar/mesclar lead) ===== */
+function openActivate(c){
+  const prefill=c&&c.email!==undefined;
+  const m=el(`<div class="overlay"><div class="modal"><h3>Ativar contato</h3>
+    <div class="grid2">
+      <div class="field"><label>Nome *</label><input id="a-nome" value="${esc(c.nome||"")}"/></div>
+      <div class="field"><label>E-mail</label><input id="a-email" value="${esc(c.email||"")}"/></div>
+      <div class="field"><label>Telefone</label><input id="a-tel" value="${esc(c.telefone||"")}"/></div>
+      <div class="field"><label>Empresa</label><input id="a-emp" value="${esc(c.empresa||"")}"/></div>
+      <div class="field"><label>Tipo</label><select id="a-tipo"><option>Varejo</option><option>In-company</option></select></div>
+      <div class="field"><label>Responsável (quem puxou)</label><input id="a-resp" value="${esc(ME.nome||"")}"/></div>
+      <div class="field"><label>Data da ativação</label><input id="a-data" type="date" value="${new Date().toISOString().slice(0,10)}"/></div>
+      <div class="field full" id="a-mbas-wrap"><label>MBAs para os quais está convidando (Varejo)</label>
+        <div class="mba-pick">${MBAS.map((x,i)=>`<label><input type="checkbox" value="${esc(x)}"> ${esc(x.replace('MBA em ',''))}</label>`).join("")}</div></div>
+      <div class="field full"><label>Observações</label><textarea id="a-obs"></textarea></div>
+    </div>
+    <div class="line small" id="a-src">${prefill&&c.origem?("Origem detectada no mailing: <b>"+esc(c.origem)+"</b>"+(c.origem_detalhe?(" — "+esc(c.origem_detalhe)):"")):"Contato novo (fora do mailing)."}</div>
+    <div class="modal-actions"><div class="spacer"></div>
+      <button class="btn btn-sec" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="a-save">Registrar ativação</button></div>
+    <div class="msg" id="a-msg"></div></div></div>`);
+  mount(m);
+  const tipo=m.querySelector("#a-tipo"),wrap=m.querySelector("#a-mbas-wrap");
+  tipo.onchange=()=>wrap.style.display=tipo.value==="Varejo"?"":"none";
+  m.querySelector("#a-save").onclick=async()=>{
+    const nome=m.querySelector("#a-nome").value.trim();if(!nome){showMsg(m.querySelector("#a-msg"),"Nome é obrigatório.","err");return;}
+    const email=m.querySelector("#a-email").value.trim()||null;
+    const mbas=[...m.querySelectorAll(".mba-pick input:checked")].map(x=>x.value);
+    if(tipo.value==="Varejo"&&!mbas.length){showMsg(m.querySelector("#a-msg"),"Selecione ao menos um MBA (ou mude o tipo para In-company).","err");return;}
+    m.querySelector("#a-save").disabled=true;
+    try{
+      // mescla com lead existente do mesmo e-mail
+      let lead=null;
+      if(email){const{data}=await sb.from("leads").select("*,lead_mbas(*)").ilike("email",email).limit(1);if(data&&data[0])lead=data[0];}
+      if(!lead){
+        const payload={nome,email,telefone:m.querySelector("#a-tel").value.trim()||null,empresa:m.querySelector("#a-emp").value.trim()||null,
+          tipo:tipo.value,responsavel:m.querySelector("#a-resp").value.trim()||ME.nome,responsavel_email:ME.email,
+          data_ativacao:m.querySelector("#a-data").value||null,observacoes:m.querySelector("#a-obs").value.trim()||null,
+          origem:c.origem||"Manual",origem_detalhe:c.origem_detalhe||null,no_mailing:!(c&&c.origem)};
+        const{data,error}=await sb.from("leads").insert(payload).select().single();if(error)throw error;lead=data;lead.lead_mbas=[];
+      }
+      const toAdd=(tipo.value==="Varejo"?mbas:["In-company"+(m.querySelector("#a-emp").value.trim()?(" · "+m.querySelector("#a-emp").value.trim()):"")]);
+      const existing=new Set((lead.lead_mbas||[]).map(x=>x.mba));
+      const rows=toAdd.filter(x=>!existing.has(x)).map(x=>({lead_id:lead.id,mba:x,status:"Convidado"}));
+      if(rows.length){const{error}=await sb.from("lead_mbas").insert(rows);if(error)throw error;}
+      close(m);toastInApp("Ativação registrada para "+nome+".");switchView("leads");
+    }catch(e){showMsg(m.querySelector("#a-msg"),e.message||"Erro ao salvar.","err");}
+    finally{m.querySelector("#a-save").disabled=false;}
+  };
+}
+
+/* ===== LEADS LIST ===== */
+let LEADSCACHE=[];
+async function renderLeads(){
+  const v=$("#view-leads");
+  v.innerHTML=`<h2 class="page">Leads ativados</h2>
+    <div class="toolbar">
+      <input id="l-q" class="inp grow" placeholder="Buscar nome/e-mail/empresa…"/>
+      <select id="l-resp" class="inp"><option value="">Todos responsáveis</option></select>
+      <select id="l-tipo" class="inp"><option value="">Varejo + In-company</option><option>Varejo</option><option>In-company</option></select>
+      <span class="count" id="l-count"></span>
+    </div><div id="l-table"></div>`;
+  const{data,error}=await sb.from("leads").select("*,lead_mbas(*),follow_ups(id,data)").order("data_ativacao",{ascending:false});
+  if(error){v.querySelector("#l-table").innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return;}
+  LEADSCACHE=data||[];
+  const resps=[...new Set(LEADSCACHE.map(l=>l.responsavel).filter(Boolean))].sort();
+  $("#l-resp").innerHTML=`<option value="">Todos responsáveis</option>`+resps.map(r=>`<option>${esc(r)}</option>`).join("");
+  const draw=()=>{
+    const q=$("#l-q").value.trim().toLowerCase(),rf=$("#l-resp").value,tf=$("#l-tipo").value;
+    let rows=LEADSCACHE.filter(l=>(!q||[l.nome,l.email,l.empresa].some(x=>(x||"").toLowerCase().includes(q)))&&(!rf||l.responsavel===rf)&&(!tf||l.tipo===tf));
+    $("#l-count").textContent=rows.length+" leads";
+    if(!rows.length){$("#l-table").innerHTML=`<div class="empty">Nenhum lead ainda. Ative contatos na aba <b>Consultar / Ativar</b> ou em <b>Disponíveis</b>.</div>`;return;}
+    $("#l-table").innerHTML=`<table class="grid"><thead><tr><th>Nome</th><th>Fonte</th><th>MBAs / status</th><th>Resp.</th><th>Ativado</th><th>Follow-up</th></tr></thead><tbody>${
+      rows.map(l=>{const mbs=(l.lead_mbas||[]).map(m=>`<span class="st st-${cls(m.status)}">${esc(m.mba.replace('MBA em ',''))}: ${esc(m.status)}</span>`).join(" ")||'<span class="small">—</span>';
+      const d=days(l.data_ativacao);const nf=(l.follow_ups||[]).length;
+      return `<tr class="click" data-id="${l.id}"><td><b>${esc(l.nome)}</b><br><span class="small">${esc(l.email||"")}</span></td>
+        <td><span class="badge b-${cls(l.origem)}">${esc(l.origem||"—")}</span>${l.no_mailing?' <span class="small">novo</span>':''}</td>
+        <td>${mbs}</td><td>${esc(l.responsavel||"—")}</td><td>${fmtd(l.data_ativacao)}<br><span class="small">${d!=null?("há "+d+"d"):""}</span></td>
+        <td>${nf?(nf+"×"):'<span class="small" style="color:var(--warn)">sem follow-up</span>'}</td></tr>`;}).join("")}</tbody></table>`;
+    $("#l-table").querySelectorAll("tr[data-id]").forEach(tr=>tr.onclick=()=>openLead(tr.dataset.id));
+  };
+  $("#l-q").oninput=draw;$("#l-resp").onchange=draw;$("#l-tipo").onchange=draw;draw();
+}
+
+/* ===== LEAD DETAIL ===== */
+async function openLead(id){
+  const{data:lead,error}=await sb.from("leads").select("*,lead_mbas(*),follow_ups(*)").eq("id",id).single();
+  if(error){alert(error.message);return;}
+  lead.lead_mbas=(lead.lead_mbas||[]).sort((a,b)=>a.created_at<b.created_at?-1:1);
+  lead.follow_ups=(lead.follow_ups||[]).sort((a,b)=>a.data<b.data?1:-1);
+  const m=el(`<div class="overlay"><div class="modal" style="max-width:600px">
+    <h3>${esc(lead.nome)} <span class="badge b-${cls(lead.origem)}">${esc(lead.origem||"—")}</span></h3>
+    <div class="line small">${esc(lead.email||"sem e-mail")} ${lead.telefone?("· "+esc(lead.telefone)):""} ${lead.empresa?("· "+esc(lead.empresa)):""}
+      · ${lead.tipo} · responsável <b>${esc(lead.responsavel||"—")}</b> · ativado ${fmtd(lead.data_ativacao)}${lead.no_mailing?" · (fora do mailing)":""}</div>
+    ${lead.origem_detalhe?`<div class="line small">Fonte: ${esc(lead.origem_detalhe)}</div>`:""}
+    <h4 style="margin:14px 0 4px;font-size:14px">Percurso por MBA</h4>
+    <div id="d-mbas"></div>
+    ${lead.tipo==="Varejo"?`<div style="margin-top:8px"><select id="d-addmba" class="inp"><option value="">+ Adicionar MBA…</option>${MBAS.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`:""}
+    <h4 style="margin:16px 0 4px;font-size:14px">Follow-ups</h4>
+    <div id="d-fus"></div>
+    <div class="grid2" style="margin-top:8px">
+      <div class="field"><label>Canal</label><select id="fu-canal" class="inp">${CANAIS.map(c=>`<option>${esc(c)}</option>`).join("")}</select></div>
+      <div class="field"><label>Data</label><input id="fu-data" type="date" value="${new Date().toISOString().slice(0,10)}"/></div>
+      <div class="field full"><label>Nota</label><input id="fu-nota" placeholder="o que foi conversado…"/></div>
+    </div>
+    <button class="btn btn-sec btn-sm" id="fu-add">Registrar follow-up</button>
+    <div class="field" style="margin-top:14px"><label>Observações</label><textarea id="d-obs">${esc(lead.observacoes||"")}</textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-danger btn-sm" id="d-optout">Marcar opt-out</button>
+      <button class="btn btn-danger btn-sm" id="d-del">Excluir lead</button>
+      <div class="spacer"></div>
+      <button class="btn btn-sec" data-close>Fechar</button>
+      <button class="btn btn-primary" id="d-saveobs">Salvar obs.</button></div>
+    <div class="msg" id="d-msg"></div></div></div>`);
+  mount(m);
+  const drawMbas=()=>{m.querySelector("#d-mbas").innerHTML=(lead.lead_mbas||[]).map(mb=>`
+    <div class="mba-row"><span class="nm">${esc(mb.mba.replace('MBA em ',''))}</span>
+      <select class="inp btn-sm" data-mb="${mb.id}">${STATUSES.map(s=>`<option ${s===mb.status?"selected":""}>${esc(s)}</option>`).join("")}</select>
+      <span class="small">${fmtd(mb.data_status)}</span>
+      <button class="btn btn-danger btn-sm" data-delmb="${mb.id}">×</button></div>`).join("")||'<span class="small">Nenhum MBA ainda.</span>';
+    m.querySelectorAll("[data-mb]").forEach(s=>s.onchange=async()=>{await sb.from("lead_mbas").update({status:s.value,data_status:new Date().toISOString().slice(0,10)}).eq("id",s.dataset.mb);const mb=lead.lead_mbas.find(x=>x.id===s.dataset.mb);mb.status=s.value;mb.data_status=new Date().toISOString().slice(0,10);});
+    m.querySelectorAll("[data-delmb]").forEach(b=>b.onclick=async()=>{if(!confirm("Remover este MBA do lead?"))return;await sb.from("lead_mbas").delete().eq("id",b.dataset.delmb);lead.lead_mbas=lead.lead_mbas.filter(x=>x.id!==b.dataset.delmb);drawMbas();});
+  };
+  const drawFus=()=>{m.querySelector("#d-fus").innerHTML=(lead.follow_ups||[]).map(f=>`
+    <div class="fu"><b>${esc(f.canal||"—")}</b> · ${fmtd(f.data)} <span class="meta">por ${esc(f.responsavel||"—")}</span><br>${esc(f.nota||"")}</div>`).join("")||'<span class="small">Sem follow-up ainda.</span>';};
+  drawMbas();drawFus();
+  const addSel=m.querySelector("#d-addmba");
+  if(addSel)addSel.onchange=async()=>{const mba=addSel.value;addSel.value="";if(!mba)return;
+    if((lead.lead_mbas||[]).some(x=>x.mba===mba)){showMsg(m.querySelector("#d-msg"),"Esse MBA já está no lead.","warn");return;}
+    const{data,error}=await sb.from("lead_mbas").insert({lead_id:lead.id,mba,status:"Convidado"}).select().single();
+    if(error){showMsg(m.querySelector("#d-msg"),error.message,"err");return;}lead.lead_mbas.push(data);drawMbas();};
+  m.querySelector("#fu-add").onclick=async()=>{
+    const row={lead_id:lead.id,canal:m.querySelector("#fu-canal").value,data:m.querySelector("#fu-data").value||null,nota:m.querySelector("#fu-nota").value.trim()||null,responsavel:ME.nome};
+    const{data,error}=await sb.from("follow_ups").insert(row).select().single();
+    if(error){showMsg(m.querySelector("#d-msg"),error.message,"err");return;}lead.follow_ups.unshift(data);m.querySelector("#fu-nota").value="";drawFus();};
+  m.querySelector("#d-saveobs").onclick=async()=>{await sb.from("leads").update({observacoes:m.querySelector("#d-obs").value.trim()||null}).eq("id",lead.id);showMsg(m.querySelector("#d-msg"),"Observações salvas.","ok");};
+  m.querySelector("#d-del").onclick=async()=>{if(!confirm("Excluir o lead "+lead.nome+"? Remove MBAs e follow-ups.")) return;await sb.from("leads").delete().eq("id",lead.id);close(m);switchView("leads");};
+  m.querySelector("#d-optout").onclick=async()=>{if(!confirm("Marcar "+(lead.email||lead.nome)+" como OPT-OUT? Ele não poderá mais ser contatado."))return;
+    if(lead.email)await sb.from("opt_out").upsert({email:lead.email.toLowerCase(),nome:lead.nome,motivo:"Marcado pelo comercial",data:new Date().toLocaleDateString("pt-BR")});
+    showMsg(m.querySelector("#d-msg"),"Marcado como opt-out.","ok");};
+}
+
+/* ===== DISPONÍVEIS ===== */
+let DISP_PAGE=0;const DISP_SZ=50;
+async function renderDisponiveis(){
+  const v=$("#view-disponiveis");
+  if(!v.dataset.init){v.dataset.init="1";v.innerHTML=`<h2 class="page">Disponíveis para ativar</h2>
+    <p class="small">Contatos do mailing que não estão em opt-out e ainda não foram ativados (ou cujo "sem interesse" já passou de 1 ano). Puxe daqui para não repetir contato.</p>
+    <div class="toolbar">
+      <input id="d-q" class="inp grow" placeholder="Buscar nome/e-mail/empresa…"/>
+      <select id="d-fonte" class="inp"><option value="">Todas as fontes</option><option>Apollo</option><option>Evento</option><option>Ex-aluno</option><option>Comunidade</option></select>
+      <button class="btn btn-sec" id="d-reload">Buscar</button>
+      <button class="btn btn-sec" id="d-export">Exportar CSV</button>
+      <span class="count" id="d-count"></span>
+    </div><div id="d-table"></div>
+    <div class="toolbar" style="justify-content:center"><button class="btn btn-sec btn-sm" id="d-prev">‹ Anterior</button><span id="d-page" class="small"></span><button class="btn btn-sec btn-sm" id="d-next">Próxima ›</button></div>`;
+    v.querySelector("#d-reload").onclick=()=>{DISP_PAGE=0;loadDisp();};
+    v.querySelector("#d-q").addEventListener("keydown",e=>{if(e.key==="Enter"){DISP_PAGE=0;loadDisp();}});
+    v.querySelector("#d-fonte").onchange=()=>{DISP_PAGE=0;loadDisp();};
+    v.querySelector("#d-prev").onclick=()=>{if(DISP_PAGE>0){DISP_PAGE--;loadDisp();}};
+    v.querySelector("#d-next").onclick=()=>{DISP_PAGE++;loadDisp();};
+    v.querySelector("#d-export").onclick=exportDisp;
+  }
+  loadDisp();
+}
+function dispQuery(){
+  let q=sb.from("v_disponiveis").select("*",{count:"exact"});
+  const term=$("#d-q").value.trim(),fonte=$("#d-fonte").value;
+  if(fonte)q=q.eq("origem",fonte);
+  if(term){const like="%"+term.replace(/[%,]/g,"")+"%";q=q.or(`email.ilike.${like},nome.ilike.${like},empresa.ilike.${like}`);}
+  return q;
+}
+async function loadDisp(){
+  const t=$("#d-table");t.innerHTML=`<p class="small">Carregando…</p>`;
+  const{data,count,error}=await dispQuery().order("nome").range(DISP_PAGE*DISP_SZ,DISP_PAGE*DISP_SZ+DISP_SZ-1);
+  if(error){t.innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return;}
+  $("#d-count").textContent=(count!=null?count.toLocaleString("pt-BR"):"?")+" disponíveis";
+  $("#d-page").textContent="página "+(DISP_PAGE+1);
+  if(!data||!data.length){t.innerHTML=`<div class="empty">Nada aqui com esse filtro.</div>`;return;}
+  t.innerHTML=`<table class="grid"><thead><tr><th>Nome</th><th>E-mail</th><th>Fonte</th><th>Empresa/Área</th><th></th></tr></thead><tbody>${
+    data.map(c=>`<tr><td>${esc(c.nome||"—")}</td><td>${esc(c.email)}</td><td><span class="badge b-${cls(c.origem)}">${esc(c.origem)}</span></td>
+      <td>${esc(c.empresa||c.area||"")}</td><td><button class="btn btn-primary btn-sm" data-act='${esc(JSON.stringify(c))}'>Ativar</button></td></tr>`).join("")}</tbody></table>`;
+  t.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>openActivate(JSON.parse(b.dataset.act)));
+}
+async function exportDisp(){
+  const{data,error}=await dispQuery().order("nome").limit(5000);
+  if(error){alert(error.message);return;}
+  const cols=["email","nome","telefone","empresa","cargo","origem","origem_detalhe","area"];
+  const csv=[cols.join(";")].concat((data||[]).map(r=>cols.map(c=>`"${String(r[c]==null?"":r[c]).replace(/"/g,'""')}"`).join(";"))).join("\n");
+  const blob=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download="disponiveis_mailing.csv";a.click();
+}
+
+/* ===== RELATÓRIOS ===== */
+async function renderRelatorios(){
+  const v=$("#view-relatorios");v.innerHTML=`<h2 class="page">Relatórios</h2><div id="r-body"><p class="small">Carregando…</p></div>`;
+  const{data:leads,error}=await sb.from("leads").select("*,lead_mbas(*)");
+  if(error){v.querySelector("#r-body").innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return;}
+  const allm=[];(leads||[]).forEach(l=>(l.lead_mbas||[]).forEach(m=>allm.push({...m,origem:l.origem,responsavel:l.responsavel,tipo:l.tipo})));
+  const by=(arr,k)=>arr.reduce((a,x)=>{const key=x[k]||"—";a[key]=(a[key]||0)+1;return a;},{});
+  const cStatus=by(allm,"status");
+  const conv=["Convidado","Interesse","Matriculado","Sem interesse"].map(s=>({s,n:cStatus[s]||0}));
+  const mat=allm.filter(m=>m.status==="Matriculado");
+  const matByMba=by(mat,"mba"),matByOrig=by(mat,"origem");
+  const interesse=allm.filter(m=>m.status==="Interesse");const intByOrig=by(interesse,"origem");
+  const byResp=(leads||[]).reduce((a,l)=>{const r=l.responsavel||"—";a[r]=a[r]||{leads:0,mat:0};a[r].leads++;a[r].mat+=(l.lead_mbas||[]).filter(m=>m.status==="Matriculado").length;return a;},{});
+  const tot=allm.length||1;
+  const barTbl=(obj,color)=>{const max=Math.max(1,...Object.values(obj));return Object.entries(obj).sort((a,b)=>b[1]-a[1]).map(([k,val])=>
+    `<tr><td>${esc(k.replace('MBA em ',''))}</td><td style="width:50%"><div class="bar"><span style="width:${Math.round(val/max*100)}%;background:${color}"></span></div></td><td style="text-align:right"><b>${val}</b></td></tr>`).join("")||`<tr><td colspan="3" class="small">sem dados</td></tr>`;};
+  v.querySelector("#r-body").innerHTML=`
+    <div class="kpis">
+      <div class="kpi"><div class="v">${(leads||[]).length}</div><div class="l">Leads ativados</div></div>
+      <div class="kpi"><div class="v">${cStatus["Interesse"]||0}</div><div class="l">Com interesse</div></div>
+      <div class="kpi"><div class="v">${cStatus["Matriculado"]||0}</div><div class="l">Matrículas</div></div>
+      <div class="kpi"><div class="v">${Math.round((cStatus["Matriculado"]||0)/tot*100)}%</div><div class="l">Conversão (MBAs)</div></div>
+    </div>
+    <h3 style="font-size:15px">Funil (ativações por MBA)</h3>
+    <table class="grid" style="margin-bottom:18px"><tbody>${conv.map(c=>`<tr><td><span class="st st-${cls(c.s)}">${c.s}</span></td><td style="width:60%"><div class="bar"><span style="width:${Math.round(c.n/tot*100)}%;background:var(--${cls(c.s)})"></span></div></td><td style="text-align:right"><b>${c.n}</b></td></tr>`).join("")}</tbody></table>
+    <div class="grid2">
+      <div><h3 style="font-size:15px">Matrículas por MBA</h3><table class="grid">${barTbl(matByMba,"var(--Matriculado)")}</table></div>
+      <div><h3 style="font-size:15px">Matrículas por fonte</h3><table class="grid">${barTbl(matByOrig,"var(--Matriculado)")}</table></div>
+      <div><h3 style="font-size:15px">Interesse sem conversão (por fonte)</h3><table class="grid">${barTbl(intByOrig,"var(--Interesse)")}</table></div>
+      <div><h3 style="font-size:15px">Por responsável</h3><table class="grid"><thead><tr><th>Responsável</th><th>Leads</th><th>Matrículas</th></tr></thead><tbody>${Object.entries(byResp).sort((a,b)=>b[1].leads-a[1].leads).map(([r,o])=>`<tr><td>${esc(r)}</td><td>${o.leads}</td><td><b>${o.mat}</b></td></tr>`).join("")||'<tr><td colspan=3 class="small">sem dados</td></tr>'}</tbody></table></div>
+    </div>`;
+}
+
+/* ===== CONFIG (Equipe + Opt-out) ===== */
+async function renderConfig(){
+  const v=$("#view-config");
+  v.innerHTML=`<h2 class="page">Equipe & Opt-out</h2>
+   <div class="grid2">
+     <div><h3 style="font-size:15px">Equipe autorizada</h3><p class="small">Só estes e-mails acessam. O nome é usado como "responsável" nas ativações.</p>
+       <div id="team"></div>
+       <div class="grid2" style="margin-top:8px"><div class="field"><label>E-mail</label><input id="t-email" placeholder="colega@up.edu.br"/></div><div class="field"><label>Nome</label><input id="t-nome" placeholder="Nome"/></div></div>
+       <button class="btn btn-primary btn-sm" id="t-add">Adicionar à equipe</button><div class="msg" id="t-msg"></div></div>
+     <div><h3 style="font-size:15px">Opt-out</h3><p class="small">Quem pediu para sair. Barrado em consulta e import.</p>
+       <div class="toolbar"><input id="o-q" class="inp grow" placeholder="Buscar opt-out…"/><span class="count" id="o-count"></span></div>
+       <div id="optlist"></div>
+       <div class="grid2" style="margin-top:8px"><div class="field"><label>E-mail</label><input id="o-email" placeholder="email@..."/></div><div class="field"><label>Motivo</label><input id="o-motivo" placeholder="pediu saída"/></div></div>
+       <button class="btn btn-sec btn-sm" id="o-add">Adicionar opt-out</button><div class="msg" id="o-msg"></div></div>
+   </div>`;
+  // team
+  const loadTeam=async()=>{const{data}=await sb.from("app_users").select("*").order("created_at");
+    $("#team").innerHTML=`<table class="grid"><tbody>${(data||[]).map(u=>`<tr><td><b>${esc(u.nome||"—")}</b><br><span class="small">${esc(u.email)}</span></td><td style="text-align:right">${u.email.toLowerCase()===ME.email.toLowerCase()?'<span class="small">você</span>':`<button class="btn btn-danger btn-sm" data-rm="${esc(u.email)}">remover</button>`}</td></tr>`).join("")}</tbody></table>`;
+    $("#team").querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{if(!confirm("Remover "+b.dataset.rm+"?"))return;await sb.from("app_users").delete().eq("email",b.dataset.rm);loadTeam();});};
+  $("#t-add").onclick=async()=>{const email=$("#t-email").value.trim().toLowerCase();if(!email){showMsg($("#t-msg"),"Informe o e-mail.","err");return;}
+    const{error}=await sb.from("app_users").insert({email,nome:$("#t-nome").value.trim()||null});
+    if(error){showMsg($("#t-msg"),/duplicate/i.test(error.message)?"Já está na equipe.":error.message,"err");return;}
+    $("#t-email").value="";$("#t-nome").value="";showMsg($("#t-msg"),"Adicionado. Peça para criar a conta com esse e-mail.","ok");loadTeam();};
+  // optout
+  const loadOpt=async()=>{const term=$("#o-q").value.trim();let q=sb.from("opt_out").select("*",{count:"exact"}).order("created_at",{ascending:false}).limit(100);
+    if(term){const like="%"+term.replace(/[%,]/g,"")+"%";q=q.or(`email.ilike.${like},nome.ilike.${like}`);}
+    const{data,count}=await q;$("#o-count").textContent=(count!=null?count:"?")+" no opt-out";
+    $("#optlist").innerHTML=`<table class="grid"><tbody>${(data||[]).map(o=>`<tr><td>${esc(o.nome||o.email)}<br><span class="small">${esc(o.email)} · ${esc(o.motivo||"")}</span></td><td style="text-align:right"><button class="btn btn-sec btn-sm" data-un="${esc(o.email)}">reativar</button></td></tr>`).join("")||'<tr><td class="small">—</td></tr>'}</tbody></table>`;
+    $("#optlist").querySelectorAll("[data-un]").forEach(b=>b.onclick=async()=>{if(!confirm("Tirar "+b.dataset.un+" do opt-out?"))return;await sb.from("opt_out").delete().eq("email",b.dataset.un);loadOpt();});};
+  $("#o-q").addEventListener("input",()=>loadOpt());
+  $("#o-add").onclick=async()=>{const email=$("#o-email").value.trim().toLowerCase();if(!email){showMsg($("#o-msg"),"Informe o e-mail.","err");return;}
+    const{error}=await sb.from("opt_out").upsert({email,motivo:$("#o-motivo").value.trim()||"pedido de saída",data:new Date().toLocaleDateString("pt-BR")});
+    if(error){showMsg($("#o-msg"),error.message,"err");return;}$("#o-email").value="";$("#o-motivo").value="";showMsg($("#o-msg"),"Adicionado ao opt-out.","ok");loadOpt();};
+  loadTeam();loadOpt();
+}
+
+/* ===== modal infra ===== */
+function mount(node){$("#modal-root").appendChild(node);node.addEventListener("click",e=>{if(e.target===node)close(node);});node.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>close(node));}
+function close(node){node.remove();}
+function toastInApp(t){const b=el(`<div style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#13694a;color:#fff;padding:10px 16px;border-radius:10px;z-index:99;font-size:13.5px;box-shadow:var(--shadow)">${esc(t)}</div>`);document.body.appendChild(b);setTimeout(()=>b.remove(),2600);}
+
+/* ===== init ===== */
+sb.auth.getSession();
+</script>
+</body>
+</html>
