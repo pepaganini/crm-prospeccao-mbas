@@ -128,6 +128,7 @@
       <button data-v="consulta" class="active">Consultar / Ativar</button>
       <button data-v="disponiveis">Disponíveis</button>
       <button data-v="disparados">Disparados</button>
+      <button data-v="lotes" class="hidden">Lotes</button>
       <button data-v="leads">Leads</button>
       <button data-v="relatorios">Relatórios</button>
       <button data-v="config">Equipe / Opt-out</button>
@@ -141,6 +142,7 @@
     <div id="view-consulta"></div>
     <div id="view-disponiveis" class="hidden"></div>
     <div id="view-disparados" class="hidden"></div>
+    <div id="view-lotes" class="hidden"></div>
     <div id="view-leads" class="hidden"></div>
     <div id="view-relatorios" class="hidden"></div>
     <div id="view-config" class="hidden"></div>
@@ -161,7 +163,7 @@ const BASES=["Apollo","Evento","Ex-aluno","Comunidade","Manual"];
 const PERSONAS=["MBA em Desenvolvimento Humano e Organizacional","MBA em Logística e Negócios Internacionais","MBA em Branding e Estratégia de Marca","MBA em Marketing","MBA em Gestão Estratégica e Econômica de Negócios"];
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
 
-let USER=null, ME={nome:null,email:null}, channel=null, CURVIEW="consulta", HAS_PERSONA=null;
+let USER=null, ME={nome:null,email:null,admin:false}, channel=null, CURVIEW="consulta", HAS_PERSONA=null, HAS_LOTES=null;
 
 /* ===== helpers ===== */
 const $=s=>document.querySelector(s);
@@ -206,7 +208,7 @@ sb.auth.onAuthStateChange(async(_e,session)=>{
 function enterApp(){
   $("#login").classList.add("hidden");$("#app").classList.remove("hidden");
   $("#who").textContent=ME.nome;
-  subscribe();switchView("consulta");
+  subscribe();detectLotes();switchView("consulta");
 }
 function subscribe(){
   if(channel)sb.removeChannel(channel);
@@ -224,9 +226,9 @@ $("#tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-v]
 function switchView(v){
   CURVIEW=v;
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("active",b.dataset.v===v));
-  ["consulta","disponiveis","disparados","leads","relatorios","config"].forEach(x=>$("#view-"+x).classList.toggle("hidden",x!==v));
+  ["consulta","disponiveis","disparados","lotes","leads","relatorios","config"].forEach(x=>$("#view-"+x).classList.toggle("hidden",x!==v));
   if(v==="consulta")renderConsulta();if(v==="leads")renderLeads();if(v==="disponiveis")renderDisponiveis();
-  if(v==="disparados")renderDisparados();if(v==="relatorios")renderRelatorios();if(v==="config")renderConfig();
+  if(v==="disparados")renderDisparados();if(v==="relatorios")renderRelatorios();if(v==="config")renderConfig();if(v==="lotes")renderLotes();
 }
 
 /* ===== CONSULTA / LOOKUP ===== */
@@ -449,9 +451,10 @@ async function renderDisponiveis(){
       <select id="d-fonte" class="inp"><option value="">Todas as fontes</option><option>Apollo</option><option>Evento</option><option>Ex-aluno</option><option>Comunidade</option></select>
       <select id="d-persona" class="inp hidden"><option value="">Todas as personas (MBA-alvo)</option>${PERSONAS.map(p=>`<option value="${esc(p)}">${esc(p.replace('MBA em ',''))}</option>`).join("")}<option value="__none__">— Sem persona —</option></select>
       <button class="btn btn-sec" id="d-reload">Buscar</button>
+      <button class="btn btn-primary hidden" id="d-lote">⬇️ Baixar lote (1.000)</button>
       <button class="btn btn-sec" id="d-export">Exportar CSV</button>
-      <button class="btn btn-primary" id="d-disparo">📣 Registrar disparo</button>
-      <span class="count" id="d-count"></span>
+      <button class="btn btn-sec" id="d-disparo">📣 Registrar disparo</button>
+      <span class="count" id="d-count"></span><span class="count hidden" id="d-cota" style="color:var(--brand);font-weight:600"></span>
     </div><div id="d-table"></div>
     <div class="toolbar" style="justify-content:center"><button class="btn btn-sec btn-sm" id="d-prev">‹ Anterior</button><span id="d-page" class="small"></span><button class="btn btn-sec btn-sm" id="d-next">Próxima ›</button></div>`;
     v.querySelector("#d-reload").onclick=()=>{DISP_PAGE=0;loadDisp();};
@@ -462,6 +465,7 @@ async function renderDisponiveis(){
     v.querySelector("#d-export").onclick=exportDisp;
     v.querySelector("#d-disparo").onclick=openDisparo;
     v.querySelector("#d-persona").onchange=()=>{DISP_PAGE=0;loadDisp();};
+    v.querySelector("#d-lote").onclick=baixarLote;
   }
   loadDisp();
 }
@@ -477,6 +481,7 @@ function dispQuery(){
 }
 async function loadDisp(){
   await detectPersona();const ps=$("#d-persona");if(ps)ps.classList.toggle("hidden",HAS_PERSONA!==true);
+  await detectLotes();const lb=$("#d-lote");if(lb)lb.classList.toggle("hidden",!HAS_LOTES);cotaDisp();
   const t=$("#d-table");t.innerHTML=`<p class="small">Carregando…</p>`;
   const{data,count,error}=await dispQuery().order("nome").range(DISP_PAGE*DISP_SZ,DISP_PAGE*DISP_SZ+DISP_SZ-1);
   if(error){t.innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return;}
@@ -496,6 +501,68 @@ async function exportDisp(){
   const csv=[cols.join(";")].concat((data||[]).map(r=>cols.map(c=>`"${String(r[c]==null?"":r[c]).replace(/"/g,'""')}"`).join(";"))).join("\n");
   const blob=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="disponiveis_mailing.csv";a.click();
+}
+
+/* ===== LOTES (reserva com dono + teto diário) ===== */
+async function detectLotes(){
+  if(HAS_LOTES!==null)return HAS_LOTES;
+  const r=await sb.from("lotes").select("id").limit(1);
+  HAS_LOTES=!r.error;
+  const a=await sb.rpc("is_admin");ME.admin=!!(a&&a.data===true);
+  const tab=document.querySelector('#tabs [data-v="lotes"]');if(tab)tab.classList.toggle("hidden",!HAS_LOTES);
+  return HAS_LOTES;
+}
+async function cotaDisp(){
+  const c=$("#d-cota");if(!c)return;
+  if(!HAS_LOTES){c.classList.add("hidden");return;}
+  c.classList.remove("hidden");
+  if(ME.admin){c.textContent="· admin: sem limite diário";return;}
+  const today=new Date().toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"});
+  const{data}=await sb.from("lotes").select("total,data").eq("responsavel_email",ME.email);
+  const sum=(data||[]).filter(r=>new Date(r.data).toLocaleDateString("en-CA",{timeZone:"America/Sao_Paulo"})===today).reduce((a,r)=>a+(r.total||0),0);
+  c.textContent="· você baixou "+sum.toLocaleString("pt-BR")+"/2.000 hoje";
+}
+async function baixarCsvLote(loteId,fname){
+  const{data,error}=await sb.from("prospeccao").select("email,nome,telefone,empresa,origem,persona,responsavel,data").eq("lote_id",loteId).order("nome");
+  if(error){alert(error.message);return;}
+  if(!data||!data.length){toastInApp("Lote sem contatos (pode ter sido liberado).");return;}
+  const cols=["email","nome","telefone","empresa","origem","persona","responsavel","data"];
+  const csv=[cols.join(";")].concat(data.map(r=>cols.map(c=>`"${String(r[c]==null?"":r[c]).replace(/"/g,'""')}"`).join(";"))).join("\n");
+  const blob=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=(fname||"lote")+"_"+String(loteId).slice(0,8)+".csv";a.click();
+}
+async function baixarLote(){
+  const fonte=$("#d-fonte").value,term=$("#d-q").value.trim(),persona=(HAS_PERSONA&&personaVal()&&personaVal()!=="__none__")?personaVal():null;
+  const desc=[fonte&&("fonte "+fonte),persona&&persona.replace('MBA em ',''),term&&('"'+term+'"')].filter(Boolean).join(" · ")||"todos os disponíveis";
+  if(!confirm("Baixar um lote de até 1.000 leads ("+desc+")?\nEles ficam reservados no seu nome e saem da lista dos outros."))return;
+  const btn=$("#d-lote");if(btn)btn.disabled=true;
+  try{
+    const{data,error}=await sb.rpc("baixar_lote",{p_responsavel:ME.nome,p_responsavel_email:ME.email,p_fonte:fonte||null,p_persona:persona,p_search:term||null,p_tamanho:1000});
+    if(error)throw error;
+    if(data&&data.erro){toastInApp(data.msg||"Não foi possível baixar.");}
+    else{
+      await baixarCsvLote(data.lote_id,"lote_"+(ME.nome||"vendedor").replace(/\s+/g,'_'));
+      toastInApp("Lote de "+data.total+" leads reservado no seu nome"+(data.restante_hoje!=null?(" · restam "+data.restante_hoje+" hoje"):"")+".");
+      loadDisp();
+    }
+  }catch(e){toastInApp("Erro: "+(e.message||e));}
+  if(btn)btn.disabled=false;cotaDisp();
+}
+async function renderLotes(){
+  const v=$("#view-lotes");
+  v.innerHTML=`<h2 class="page">Lotes reservados</h2>
+    <p class="small">Cada lote baixado fica travado no nome de quem puxou — ninguém mais pega os mesmos contatos.${ME.admin?" Como admin, você vê os lotes de todos e pode liberar um lote de volta para a fila.":" Você vê e pode rebaixar os seus lotes."}</p>
+    <div id="lt-body"><p class="small">Carregando…</p></div>`;
+  const{data,error}=await sb.from("lotes").select("*").order("data",{ascending:false});
+  if(error){v.querySelector("#lt-body").innerHTML=`<div class="msg err">${esc(error.message)}</div>`;return;}
+  if(!data||!data.length){v.querySelector("#lt-body").innerHTML=`<div class="empty">Nenhum lote baixado ainda. Puxe um em <b>Disponíveis → Baixar lote</b>.</div>`;return;}
+  v.querySelector("#lt-body").innerHTML=`<table class="grid"><thead><tr><th>Quando</th>${ME.admin?"<th>Responsável</th>":""}<th>Filtros</th><th>Leads</th><th></th></tr></thead><tbody>${
+    data.map(l=>{const filt=[l.fonte&&("fonte "+l.fonte),l.persona&&l.persona.replace('MBA em ',''),l.busca&&('"'+l.busca+'"')].filter(Boolean).join(" · ")||"todos";
+      return `<tr><td>${fmtd(String(l.data).slice(0,10))}<br><span class="small">${new Date(l.data).toLocaleTimeString("pt-BR",{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'})}</span></td>${ME.admin?`<td>${esc(l.responsavel||"—")}<br><span class="small">${esc(l.responsavel_email||"")}</span></td>`:""}<td>${esc(filt)}</td><td><b>${(l.total||0).toLocaleString("pt-BR")}</b></td>
+      <td style="white-space:nowrap"><button class="btn btn-sec btn-sm" data-dl="${l.id}">⬇️ Baixar CSV</button>${ME.admin?` <button class="btn btn-danger btn-sm" data-free="${l.id}">Liberar</button>`:""}</td></tr>`;}).join("")}</tbody></table>`;
+  v.querySelectorAll("[data-dl]").forEach(b=>b.onclick=()=>baixarCsvLote(b.dataset.dl,"lote"));
+  v.querySelectorAll("[data-free]").forEach(b=>b.onclick=async()=>{if(!confirm("Liberar este lote? Os leads voltam para a fila de Disponíveis para qualquer um puxar."))return;
+    const{error}=await sb.rpc("liberar_lote",{p_lote_id:b.dataset.free});if(error){alert(error.message);return;}toastInApp("Lote liberado.");renderLotes();});
 }
 
 /* ===== RELATÓRIOS ===== */
