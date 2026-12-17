@@ -199,8 +199,10 @@ sb.auth.onAuthStateChange(async(_e,session)=>{
     USER=session.user;
     try{await sb.realtime.setAuth(session.access_token);}catch(e){}
     const{data}=await sb.from("app_users").select("email,nome").eq("email",USER.email).maybeSingle();
-    if(!data){showMsg($("#auth-msg"),"Seu e-mail ("+USER.email+") não está autorizado. Peça para liberarem na aba Equipe.","info");await sb.auth.signOut();return;}
-    ME={nome:data.nome||USER.email,email:USER.email};
+    if(!data){
+      try{await sb.from("access_requests").upsert({email:USER.email.toLowerCase()},{onConflict:"email",ignoreDuplicates:true});}catch(e){}
+      showMsg($("#auth-msg"),"Seu acesso ("+USER.email+") ainda não foi aprovado. Registramos seu pedido — o coordenador vai liberar. Tente entrar de novo depois.","info");await sb.auth.signOut();return;}
+    ME={nome:data.nome||USER.email,email:USER.email,admin:false};
     enterApp();
   }else{USER=null;$("#login").classList.remove("hidden");$("#app").classList.add("hidden");if(channel){sb.removeChannel(channel);channel=null;}}
 });
@@ -605,27 +607,25 @@ async function renderRelatorios(){
 /* ===== CONFIG (Equipe + Opt-out) ===== */
 async function renderConfig(){
   const v=$("#view-config");
-  v.innerHTML=`<h2 class="page">Equipe & Opt-out</h2>
-   <div class="grid2">
+  await detectLotes();
+  const adminBlock = ME.admin ? `
+     <div><h3 style="font-size:15px">Pedidos de acesso</h3><p class="small">Quem criou conta e aguarda liberação. Aprovar já dá acesso; reprovar nega.</p>
+       <div id="reqs"></div></div>
      <div><h3 style="font-size:15px">Equipe autorizada</h3><p class="small">Só estes e-mails acessam. O nome é usado como "responsável" nas ativações.</p>
        <div id="team"></div>
        <div class="grid2" style="margin-top:8px"><div class="field"><label>E-mail</label><input id="t-email" placeholder="colega@up.edu.br"/></div><div class="field"><label>Nome</label><input id="t-nome" placeholder="Nome"/></div></div>
-       <button class="btn btn-primary btn-sm" id="t-add">Adicionar à equipe</button><div class="msg" id="t-msg"></div></div>
+       <button class="btn btn-primary btn-sm" id="t-add">Adicionar à equipe</button><div class="msg" id="t-msg"></div></div>`
+    : `<div><h3 style="font-size:15px">Equipe</h3><p class="small">Aprovar e gerenciar quem acessa é só do coordenador. Qualquer dúvida, fale com ele.</p></div>`;
+  v.innerHTML=`<h2 class="page">Equipe & Opt-out</h2>
+   <div class="grid2">
+     ${adminBlock}
      <div><h3 style="font-size:15px">Opt-out</h3><p class="small">Quem pediu para sair. Barrado em consulta e import.</p>
        <div class="toolbar"><input id="o-q" class="inp grow" placeholder="Buscar opt-out…"/><span class="count" id="o-count"></span></div>
        <div id="optlist"></div>
        <div class="grid2" style="margin-top:8px"><div class="field"><label>E-mail</label><input id="o-email" placeholder="email@..."/></div><div class="field"><label>Motivo</label><input id="o-motivo" placeholder="pediu saída"/></div></div>
        <button class="btn btn-sec btn-sm" id="o-add">Adicionar opt-out</button><div class="msg" id="o-msg"></div></div>
    </div>`;
-  // team
-  const loadTeam=async()=>{const{data}=await sb.from("app_users").select("*").order("created_at");
-    $("#team").innerHTML=`<table class="grid"><tbody>${(data||[]).map(u=>`<tr><td><b>${esc(u.nome||"—")}</b><br><span class="small">${esc(u.email)}</span></td><td style="text-align:right">${u.email.toLowerCase()===ME.email.toLowerCase()?'<span class="small">você</span>':`<button class="btn btn-danger btn-sm" data-rm="${esc(u.email)}">remover</button>`}</td></tr>`).join("")}</tbody></table>`;
-    $("#team").querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{if(!confirm("Remover "+b.dataset.rm+"?"))return;await sb.from("app_users").delete().eq("email",b.dataset.rm);loadTeam();});};
-  $("#t-add").onclick=async()=>{const email=$("#t-email").value.trim().toLowerCase();if(!email){showMsg($("#t-msg"),"Informe o e-mail.","err");return;}
-    const{error}=await sb.from("app_users").insert({email,nome:$("#t-nome").value.trim()||null});
-    if(error){showMsg($("#t-msg"),/duplicate/i.test(error.message)?"Já está na equipe.":error.message,"err");return;}
-    $("#t-email").value="";$("#t-nome").value="";showMsg($("#t-msg"),"Adicionado. Peça para criar a conta com esse e-mail.","ok");loadTeam();};
-  // optout
+  // optout (todos)
   const loadOpt=async()=>{const term=$("#o-q").value.trim();let q=sb.from("opt_out").select("*",{count:"exact"}).order("created_at",{ascending:false}).limit(100);
     if(term){const like="%"+term.replace(/[%,]/g,"")+"%";q=q.or(`email.ilike.${like},nome.ilike.${like}`);}
     const{data,count}=await q;$("#o-count").textContent=(count!=null?count:"?")+" no opt-out";
@@ -635,7 +635,26 @@ async function renderConfig(){
   $("#o-add").onclick=async()=>{const email=$("#o-email").value.trim().toLowerCase();if(!email){showMsg($("#o-msg"),"Informe o e-mail.","err");return;}
     const{error}=await sb.from("opt_out").upsert({email,motivo:$("#o-motivo").value.trim()||"pedido de saída",data:new Date().toLocaleDateString("pt-BR")});
     if(error){showMsg($("#o-msg"),error.message,"err");return;}$("#o-email").value="";$("#o-motivo").value="";showMsg($("#o-msg"),"Adicionado ao opt-out.","ok");loadOpt();};
-  loadTeam();loadOpt();
+  loadOpt();
+  // equipe + pedidos (só admin)
+  if(ME.admin){
+    const loadTeam=async()=>{const{data}=await sb.from("app_users").select("*").order("created_at");
+      $("#team").innerHTML=`<table class="grid"><tbody>${(data||[]).map(u=>`<tr><td><b>${esc(u.nome||"—")}</b><br><span class="small">${esc(u.email)}${u.admin?' · admin':''}</span></td><td style="text-align:right">${u.email.toLowerCase()===ME.email.toLowerCase()?'<span class="small">você</span>':`<button class="btn btn-danger btn-sm" data-rm="${esc(u.email)}">remover</button>`}</td></tr>`).join("")}</tbody></table>`;
+      $("#team").querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{if(!confirm("Remover "+b.dataset.rm+"?"))return;await sb.from("app_users").delete().eq("email",b.dataset.rm);loadTeam();});};
+    $("#t-add").onclick=async()=>{const email=$("#t-email").value.trim().toLowerCase();if(!email){showMsg($("#t-msg"),"Informe o e-mail.","err");return;}
+      const{error}=await sb.from("app_users").insert({email,nome:$("#t-nome").value.trim()||null});
+      if(error){showMsg($("#t-msg"),/duplicate/i.test(error.message)?"Já está na equipe.":error.message,"err");return;}
+      $("#t-email").value="";$("#t-nome").value="";showMsg($("#t-msg"),"Adicionado. Peça para criar a conta com esse e-mail.","ok");loadTeam();};
+    const loadReqs=async()=>{const{data}=await sb.from("access_requests").select("*").eq("status","pendente").order("data");
+      $("#reqs").innerHTML=`<table class="grid"><tbody>${(data||[]).map(r=>`<tr><td><b>${esc(r.email)}</b><br><input class="inp" data-rqn="1" placeholder="Nome (responsável)" style="margin-top:4px;padding:5px 8px;font-size:12px;width:100%" value="${esc(r.nome||'')}"/></td><td style="text-align:right;white-space:nowrap"><button class="btn btn-primary btn-sm" data-ap="${esc(r.email)}">Aprovar</button> <button class="btn btn-danger btn-sm" data-rp="${esc(r.email)}">Reprovar</button></td></tr>`).join("")||'<tr><td class="small">Nenhum pedido pendente.</td></tr>'}</tbody></table>`;
+      $("#reqs").querySelectorAll("[data-ap]").forEach(b=>b.onclick=async()=>{const email=b.dataset.ap;const inp=b.closest("tr").querySelector("[data-rqn]");const nome=(inp&&inp.value.trim())||null;
+        const{error}=await sb.from("app_users").insert({email:email.toLowerCase(),nome});
+        if(error&&!/duplicate/i.test(error.message)){alert(error.message);return;}
+        await sb.from("access_requests").update({status:"aprovado"}).eq("email",email);
+        toastInApp(email+" aprovado — já pode entrar.");loadReqs();loadTeam();});
+      $("#reqs").querySelectorAll("[data-rp]").forEach(b=>b.onclick=async()=>{if(!confirm("Reprovar "+b.dataset.rp+"?"))return;await sb.from("access_requests").update({status:"reprovado"}).eq("email",b.dataset.rp);toastInApp("Reprovado.");loadReqs();});};
+    loadTeam();loadReqs();
+  }
 }
 
 /* ===== DISPARO EM MASSA ===== */
